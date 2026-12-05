@@ -162,6 +162,8 @@ function makeMove(colIndex: AgentReply) {
 function restartWorker() {
   worker.terminate();
   worker = createWorker();
+  // The terminated worker will never reply, so nothing is pending any more.
+  isLoading.value = false;
 }
 
 function playerMove(colIndex: number) {
@@ -181,8 +183,7 @@ function getHint() {
 
 function resetGame() {
   redPlayer.value = true;
-  // Ported as-is: the 2023 code wrote `this.mostRecent[0,1] = -1`, which only resets index 1.
-  mostRecent.value[1] = -1;
+  mostRecent.value = [-1, -1];
   restartWorker();
   game.value = emptyBoard();
 }
