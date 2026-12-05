@@ -1,457 +1,886 @@
-.overlay {
-    position: absolute;
-    left: 0;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    background-color: var(--overlay);
-    /* Above the board's circles, which are positioned (for the last-move dot). */
-    z-index: 1;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-  }
-  
-  .color-picker {
-    height: 12rem;
-    width: 24rem;
-    background-color: var(--white);
-    border-radius: 1rem;
-    position: relative;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 1rem;
-    color: rgb(255, 45, 45);
-  }
-  
-  /* Icon buttons and links: no button chrome, just the icon. */
-  .close-button, .hint-button, .github-link {
-    appearance: none;
-    background: none;
-    border: 0;
-    padding: 0;
-    margin: 0;
-    font: inherit;
-    line-height: 1;
-    color: var(--grey);
-    cursor: pointer;
-  }
+// Three themes on one set of markup (src/components/ConnectFour.vue):
+//   .theme-classic   Classic: the physical game (light and dark)
+//   .theme-minimal   Minimalist: ink and paper (light and dark)
+//   .theme-arcade    Arcade: dark and glowing (always dark)
+// Each theme sets the custom properties below and arranges the same grid
+// areas (title, theme, p1, p2, status, board, actions, source) its own way.
+// Player One's and Player Two's pieces differ by marking as well as colour
+// in every theme.
 
-  .close-button {
-    position: absolute;
-    top: 1rem;
-    right: 1rem;
-  }
+// ---------------------------------------------------------------------------
+// Page and shared basics
+// ---------------------------------------------------------------------------
 
-  .hint-button {
-    left: 1rem;
-    bottom: 1rem;
-    position: absolute;
-    opacity: 75%;
-    &:disabled {
-      opacity: 30%;
-      cursor: default;
+html, body { margin: 0; min-height: 100%; }
+html { background: #E9EEF5; }
+html[data-theme='minimal'] { background: #F4F5F6; }
+html[data-theme='arcade'] { background: #0D0F1E; color-scheme: dark; }
+@media (prefers-color-scheme: dark) {
+  html, html[data-theme='classic'] { background: #0F1626; color-scheme: dark; }
+  html[data-theme='minimal'] { background: #121417; color-scheme: dark; }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Keyboard focus is always visible. */
+:focus-visible {
+  outline: 3px solid var(--focus, #1a5fb4);
+  outline-offset: 2px;
+}
+
+// ---------------------------------------------------------------------------
+// Theme tokens
+// ---------------------------------------------------------------------------
+
+.theme-classic {
+  --bg: #E9EEF5;
+  --surface: #FFFFFF;
+  --dialog: #FFFFFF;
+  --text: #14213D;
+  --muted: #4A5875;
+  --focus: #1F4AA8;
+  --link: #1F4AA8;
+  --font-display: 'Fredoka', 'Nunito', system-ui, sans-serif;
+  --font-body: 'Nunito', system-ui, sans-serif;
+  --panel-radius: 22px;
+  --panel-pad: 18px;
+  --panel-active: 0 0 0 3px var(--text);
+  --seg-track: #E9EEF5;
+  --seg-border: 0;
+  --seg-radius: 999px;
+  --seg-text: #14213D;
+  --seg-on-bg: #14213D;
+  --seg-on-text: #FFFFFF;
+  --btn-radius: 999px;
+  --primary-bg: #D93A2B;
+  --primary-text: #FFFFFF;
+  --primary-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.22);
+  --secondary-border: #1F4AA8;
+  --secondary-text: #1F4AA8;
+  --secondary-bg: #FFFFFF;
+  --track: #D3DBE7;
+  --fill: #1F4AA8;
+  --thumb: #1F4AA8;
+  --board: #1F4AA8;
+  --board-shadow: inset 0 -8px 0 rgba(0, 0, 0, 0.18), 0 10px 0 #163A87;
+  --board-radius: 4.6cqw;
+  --board-pad: 3.2cqw;
+  --cell-gap: 1.8cqw;
+  --hole: #E9EEF5;
+  --hole-shadow: inset 0 0.9cqw 0 rgba(20, 33, 61, 0.22);
+  --hole-border: 0;
+  --piece-shadow: inset 0 -0.9cqw 0 rgba(0, 0, 0, 0.22);
+  --col-hover: rgba(255, 255, 255, 0.12);
+  --selected-line: #FFFFFF;
+  --hint-line: #FFD84D;
+  --donut: #FFFFFF;
+  --line: #D3DBE7;
+}
+@media (prefers-color-scheme: dark) {
+  .theme-classic {
+    --bg: #0F1626;
+    --surface: #1A2440;
+    --dialog: #1A2440;
+    --text: #E9EEF5;
+    --muted: #A9B4CC;
+    --focus: #8FB0FF;
+    --link: #8FB0FF;
+    --panel-active: 0 0 0 3px #E9EEF5;
+    --seg-track: #0F1626;
+    --seg-text: #E9EEF5;
+    --seg-on-bg: #E9EEF5;
+    --seg-on-text: #0F1626;
+    --secondary-border: #8FB0FF;
+    --secondary-text: #8FB0FF;
+    --secondary-bg: transparent;
+    --track: #33405F;
+    --fill: #8FB0FF;
+    --thumb: #8FB0FF;
+    --board: #2450B8;
+    --board-shadow: inset 0 -8px 0 rgba(0, 0, 0, 0.25), 0 10px 0 #183A8A;
+    --hole: #0F1626;
+    --hole-shadow: inset 0 0.9cqw 0 rgba(0, 0, 0, 0.45);
+    --line: #33405F;
+  }
+}
+
+.theme-minimal {
+  --ink: #15171C;
+  --bg: #F4F5F6;
+  --surface: transparent;
+  --dialog: #FFFFFF;
+  --text: var(--ink);
+  --muted: #5B616B;
+  --focus: var(--ink);
+  --link: var(--ink);
+  --font-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --panel-radius: 0;
+  --panel-pad: 14px 0;
+  --panel-active: none;
+  --seg-track: transparent;
+  --seg-border: 1.5px solid var(--ink);
+  --seg-radius: 8px;
+  --seg-text: var(--ink);
+  --seg-on-bg: var(--ink);
+  --seg-on-text: var(--bg);
+  --btn-radius: 8px;
+  --primary-bg: var(--ink);
+  --primary-text: var(--bg);
+  --primary-shadow: none;
+  --secondary-border: var(--ink);
+  --secondary-text: var(--ink);
+  --secondary-bg: transparent;
+  --track: #C9CDD3;
+  --fill: var(--ink);
+  --thumb: var(--ink);
+  --board: transparent;
+  --board-shadow: none;
+  --board-radius: 0;
+  --board-pad: 1.4cqw;
+  --cell-gap: 2.3cqw;
+  --hole: #FFFFFF;
+  --hole-shadow: none;
+  --hole-border: 1.5px solid #C9CDD3;
+  --piece-shadow: none;
+  --col-hover: rgba(21, 23, 28, 0.05);
+  --selected-line: var(--ink);
+  --hint-line: var(--ink);
+  --donut: #FFFFFF;
+  --line: #D5D8DD;
+}
+@media (prefers-color-scheme: dark) {
+  .theme-minimal {
+    --ink: #ECEDEE;
+    --bg: #121417;
+    --dialog: #1C1F24;
+    --muted: #A2A8B1;
+    --track: #4A505A;
+    --hole: #1C1F24;
+    --hole-border: 1.5px solid #4A505A;
+    --col-hover: rgba(236, 237, 238, 0.06);
+    --donut: #1C1F24;
+    --line: #2C3036;
+  }
+}
+
+.theme-arcade {
+  --bg: #0D0F1E;
+  --surface: #171A33;
+  --dialog: #171A33;
+  --text: #EEF0FF;
+  --muted: #9CA3C7;
+  --focus: #C6FF4D;
+  --link: #C6FF4D;
+  --font-display: 'Chakra Petch', 'Inter', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --panel-radius: 16px;
+  --panel-pad: 14px 16px;
+  --seg-track: transparent;
+  --seg-border: 0;
+  --seg-radius: 8px;
+  --seg-text: #9CA3C7;
+  --seg-on-bg: #EEF0FF;
+  --seg-on-text: #0D0F1E;
+  --btn-radius: 12px;
+  --primary-bg: #EEF0FF;
+  --primary-text: #0D0F1E;
+  --primary-shadow: none;
+  --secondary-border: #C6FF4D;
+  --secondary-text: #C6FF4D;
+  --secondary-bg: transparent;
+  --track: #2E3360;
+  --fill: #FF4FA3;
+  --thumb: #EEF0FF;
+  --board: #1B1F3D;
+  --board-shadow: 0 0 0 1px #2E3360, 0 20px 60px rgba(0, 0, 0, 0.5);
+  --board-radius: 4.2cqw;
+  --board-pad: 3cqw;
+  --cell-gap: 1.9cqw;
+  --hole: #0A0C18;
+  --hole-shadow: inset 0 0.6cqw 1.5cqw rgba(0, 0, 0, 0.6);
+  --hole-border: 0;
+  --piece-shadow: none;
+  --col-hover: rgba(238, 240, 255, 0.05);
+  --selected-line: #38E1FF;
+  --hint-line: #C6FF4D;
+  --donut: #0D0F1E;
+  --line: #3A3F6B;
+  color-scheme: dark;
+}
+
+// ---------------------------------------------------------------------------
+// Layout. Stacked by default (phones, narrow embeds); wider screens below.
+// ---------------------------------------------------------------------------
+
+.app {
+  box-sizing: border-box;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas:
+    'title source'
+    'theme theme'
+    'p1 p2'
+    'status status'
+    'board board'
+    'actions actions';
+  align-content: start;
+  gap: 14px 10px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  text-align: left;
+}
+
+.app-title { grid-area: title; }
+.app-theme { grid-area: theme; }
+.app-p1 { grid-area: p1; }
+.app-p2 { grid-area: p2; }
+.app-status { grid-area: status; }
+.app-board { grid-area: board; }
+.app-actions { grid-area: actions; }
+.app-source { grid-area: source; justify-self: end; }
+
+.app-board {
+  justify-self: center;
+  width: min(100%, 560px);
+  // Cells, gaps and padding are sized against this box, so the board always fits.
+  container-type: inline-size;
+  --cell: calc((100cqw - 2 * var(--board-pad) - 6 * var(--cell-gap)) / 7);
+}
+
+.theme-minimal {
+  grid-template-areas:
+    'title source'
+    'theme theme'
+    'status status'
+    'board board'
+    'actions actions'
+    'p1 p1'
+    'p2 p2';
+  row-gap: 18px;
+  .app-board { width: min(100%, 600px); }
+  .app-p1, .app-p2 { margin-block: -9px; }
+}
+
+.theme-arcade .app-board { width: min(100%, 520px); }
+
+// Classic and Arcade: players either side of the board.
+@media (min-width: 1100px) {
+  .theme-classic, .theme-arcade {
+    max-width: 1280px;
+    padding: 18px 40px 32px;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 14px 40px;
+    .app-theme { justify-self: center; }
+    // The side columns shrink first when the window is narrow.
+    .app-p1 { justify-self: end; align-self: start; width: min(100%, 240px); }
+    .app-p2 { justify-self: start; align-self: start; width: min(100%, 240px); }
+  }
+  .theme-classic {
+    grid-template-areas:
+      'title theme source'
+      'p1 status p2'
+      'p1 board p2'
+      'p1 actions p2';
+    .app-p1, .app-p2 { margin-top: 56px; }
+    .app-board { width: clamp(300px, calc((100vh - 350px) * 1.17), 560px); }
+  }
+  .theme-arcade {
+    max-width: 1200px;
+    grid-template-areas:
+      'title theme source'
+      'p1 status p2'
+      '. board .'
+      '. actions .';
+    gap: 20px 32px;
+    .app-p1, .app-p2 { width: min(100%, 320px); align-self: center; }
+    .app-board { width: clamp(300px, calc((100vh - 420px) * 1.17), 520px); }
+    // A scoreboard row: the Human/AI switch and difficulty side by side.
+    .player-panel {
+      display: grid;
+      grid-template-columns: minmax(0, 120px) minmax(0, 1fr);
+      grid-template-areas: 'head head' 'type level';
+      align-items: center;
+      gap: 10px 14px;
     }
+    .player-head { grid-area: head; }
+    .player-type { grid-area: type; }
+    .slider-wrapper { grid-area: level; }
+    .slider-ends { display: none; }
   }
+}
 
-  .github-link {
-    right: 1rem;
-    bottom: 1rem;
+// Minimalist: a sidebar beside the board.
+@media (min-width: 900px) {
+  .theme-minimal {
+    max-width: 1280px;
+    padding: 48px 64px;
+    grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto auto auto 1fr;
+    grid-template-areas:
+      'title board'
+      'theme board'
+      'status board'
+      'p1 board'
+      'p2 board'
+      'actions board'
+      'source board';
+    gap: 22px 56px;
+    .app-source { justify-self: start; align-self: end; }
+    .app-board { align-self: center; width: min(100%, clamp(320px, calc((100vh - 180px) * 1.17), 600px)); }
+    .app-p1, .app-p2 { margin-block: 0; }
+    .app-p2 { margin-top: -22px; }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Header: title, theme switcher, source link
+// ---------------------------------------------------------------------------
+
+.app-title {
+  margin: 0;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.title-mark { display: inline-flex; gap: 4px; }
+.title-mark span { width: 16px; height: 16px; border-radius: 50%; }
+.theme-minimal .title-mark, .theme-arcade .title-mark { display: none; }
+.theme-minimal .app-title { font-size: 28px; letter-spacing: -0.03em; }
+.theme-arcade .app-title { font-size: 20px; letter-spacing: 0.14em; text-transform: uppercase; }
+@media (min-width: 900px) {
+  .theme-minimal .app-title { font-size: 44px; line-height: 1; }
+}
+@media (min-width: 1100px) {
+  .theme-classic .app-title { font-size: 30px; }
+  .theme-arcade .app-title { font-size: 26px; }
+}
+
+.github-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--link);
+  font-weight: 700;
+  font-size: 15px;
+  text-decoration: none;
+  &:hover { text-decoration: underline; }
+}
+
+// ---------------------------------------------------------------------------
+// Segmented controls (theme switcher, Human/AI): native radios under labels
+// ---------------------------------------------------------------------------
+
+.segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 3px;
+  border: var(--seg-border);
+  border-radius: var(--seg-radius);
+  background: var(--seg-track);
+}
+.theme-minimal .segmented { padding: 0; gap: 0; overflow: hidden; }
+.theme-arcade .segmented { padding: 0; gap: 4px; }
+
+.segment {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: calc(var(--seg-radius) - 2px);
+  color: var(--seg-text);
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  user-select: none;
+  input {
     position: absolute;
-    opacity: 75%;
-  }
-
-  .visually-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
-
-  /* Keyboard focus is always visible. */
-  :focus-visible {
-    outline: 3px solid var(--focus, #1a5fb4);
-    outline-offset: 2px;
-  }
-
-  .connect-four-app {
-    /* Circles are sized against this box, so a scrollbar or an iframe never makes them overflow. */
-    container-type: inline-size;
-    --focus: var(--text-color);
-    /* Old sizes, capped so 7 circles and their gaps fit the width. */
-    --cell-base: 12vh;
-    --cell: min(var(--cell-base), calc((100cqw - 7 * 4px - 6 * 3px - 6px) / 7));
-  }
-  
-  label {
-    font-size: 0.8rem;
-    /* Darker than --grey so the text has 4.5:1 contrast. */
-    color: var(--label-color);
-  }
-  .connect-four {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 3px;
-    width: fit-content;
-    margin: 0 auto;
-    border-radius: 5px;
-    &:focus-visible {
-      outline-offset: 4px;
-    }
-  }
-
-  /* Row under the board: an arrow under the keyboard's column and a bulb under the hint. */
-  .column-markers {
-    display: flex;
-    justify-content: center;
-    gap: 3px;
-    height: 1.25rem;
-    margin-top: 0.25rem;
-  }
-
-  .column-marker {
-    width: calc(var(--cell) + 4px);
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 0.25rem;
-    font-size: 0.9rem;
-    line-height: 1;
-  }
-
-  .selected-marker {
-    color: var(--text-color);
-  }
-
-  .hint-marker {
-    color: var(--green);
-  }
-  .options {
-    display: flex;
+    inset: 0;
     width: 100%;
-    justify-content: center;
-    gap: 13.5vw;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: inherit;
   }
-  
-  .victory-text {
-    height: 2rem; 
-    padding-top: 0.5rem;
-    color: var(--text-color);
-  }
-  
-  .player-selection {
-    display: flex;
-    flex-direction: column;
-    width: 6rem;
-  }
-  
-  .dropdown-wrapper {
-    display: flex;
-    gap: 0.5rem;
-  }
-  
-  .slider-wrapper {
-    display: flex;
-    flex-direction: column;
-    height: 1rem;
-  }
-  
-  .column {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    outline: 2px solid transparent;
-    border-radius: 5px;
-  }
-  .circle {
-    border: 2px solid var(--border);
-    height: var(--cell);
-    width: var(--cell);
-    border-radius: 100%;
-    position: relative;
-  }
-  .p1 {
-    background-color: var(--p1);
-  }
-  .p2 {
-    background-color: var(--p2);
-  }
+  &.on { background: var(--seg-on-bg); color: var(--seg-on-text); }
+  &.disabled { opacity: 0.55; cursor: default; }
+  &:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+}
+.theme-minimal .segment { border-radius: 0; font-weight: 600; font-size: 13px; }
+.theme-minimal .segment + .segment { border-left: 1.5px solid var(--ink); }
+.theme-arcade .segment { border: 1px solid var(--line); border-radius: 6px; font-size: 12px; }
+.theme-arcade .segment.on { border-color: transparent; }
+.theme-arcade .theme-switcher .segment { font-family: var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; }
 
-  /* Patterns, so the players differ without colour: a ring for player one,
-     stripes for player two. Dark and translucent, so they show on every colour option. */
-  .p1, .piece-1 {
-    background-image: radial-gradient(circle closest-side, transparent 0 46%, rgba(0, 0, 0, 0.5) 47% 62%, transparent 63%);
-  }
-  .p2, .piece-2 {
-    background-image: repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.38) 0 2px, transparent 2px 5px);
-  }
-  .p2 {
-    background-image: repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.38) 0 calc(var(--cell) * 0.07), transparent calc(var(--cell) * 0.07) calc(var(--cell) * 0.17));
-  }
-  .faded {
-    opacity: 50%;
-  }
-  .y:hover {
-    outline-color: var(--p2);
-    cursor: pointer;
-  }
-  .r:hover {
-    outline-color: var(--p1);
-    cursor: pointer;
-  }
-  
-  .hint {
-    outline-color: var(--green);
-    outline-style: dashed;
-  }
+.theme-switcher { align-self: center; }
+@media (min-width: 1100px) {
+  .theme-classic .theme-switcher, .theme-arcade .theme-switcher { width: 340px; }
+}
 
-  /* The keyboard's column, while the board has focus. Beats hover and hint. */
-  .column.selected {
-    outline: 3px solid var(--text-color);
-    outline-offset: 1px;
-  }
-  
-  /* CSS */
-  .button {
-    background: var(--green);
+// ---------------------------------------------------------------------------
+// Player panels
+// ---------------------------------------------------------------------------
+
+.player-panel {
+  box-sizing: border-box;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: var(--panel-pad);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+  &.active { box-shadow: var(--panel-active); }
+}
+.theme-classic .player-panel { padding: 12px; }
+@media (min-width: 1100px) {
+  .theme-classic .player-panel { padding: var(--panel-pad); }
+}
+.theme-arcade .player-panel-1.active { box-shadow: 0 0 0 2px var(--p1), 0 0 22px color-mix(in srgb, var(--p1) 30%, transparent); }
+.theme-arcade .player-panel-2.active { box-shadow: 0 0 0 2px var(--p2), 0 0 22px color-mix(in srgb, var(--p2) 30%, transparent); }
+.theme-minimal .player-panel { border-top: 1px solid var(--line); }
+.theme-minimal .player-panel-2 { border-bottom: 1px solid var(--line); }
+
+.player-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.player-titles { min-width: 0; }
+.player-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 1.15;
+}
+.theme-arcade .player-name { font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; }
+@media (min-width: 1100px) {
+  .theme-arcade .player-name { font-size: 14px; letter-spacing: 0.1em; }
+}
+.theme-minimal .player-name { font-family: var(--font-body); font-size: 15px; }
+.player-state { margin: 2px 0 0; font-size: 12px; font-weight: 700; color: var(--muted); }
+.player-panel.active .player-state { color: var(--link); }
+.theme-arcade .player-panel-1.active .player-state { color: var(--p1); }
+.theme-arcade .player-panel-2.active .player-state { color: var(--p2); }
+
+.player-tile {
+  appearance: none;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  position: relative;
+  cursor: pointer;
+  box-shadow: var(--piece-shadow-small, none);
+}
+.theme-classic .player-tile { --piece-shadow-small: inset 0 -3px 0 rgba(0, 0, 0, 0.22); }
+.theme-minimal .player-tile { width: 32px; height: 32px; }
+
+// Difficulty slider
+.slider-wrapper { display: flex; flex-direction: column; gap: 2px; }
+.slider-head { display: flex; justify-content: space-between; align-items: baseline; }
+.slider-head label { font-size: 13px; font-weight: 700; color: var(--text); }
+.slider-value { font-size: 13px; font-weight: 700; color: var(--link); }
+.theme-arcade .slider-value { color: var(--muted); }
+.slider-ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+
+input[type='range'] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  &:disabled { cursor: default; opacity: 0.55; }
+  &::-webkit-slider-runnable-track {
+    height: 8px;
     border-radius: 999px;
-    box-sizing: border-box;
-    color: var(--white);
-    cursor: pointer;
-    font-family: Inter,Helvetica,"Apple Color Emoji","Segoe UI Emoji",NotoColorEmoji,"Noto Color Emoji","Segoe UI Symbol","Android Emoji",EmojiSymbols,-apple-system,system-ui,"Segoe UI",Roboto,"Helvetica Neue","Noto Sans",sans-serif;
-    font-size: 1rem;
-    font-weight: 700;
-    line-height: 2rem;
-    opacity: 1;
-    outline: 0 solid transparent;
-    padding: 0.5rem;
-    user-select: none;
-    -webkit-user-select: none;
-    touch-action: manipulation;
-    min-width: 6rem;
-    word-break: break-word;
-    border: 0;
-    max-height: 3rem;
+    background: linear-gradient(to right, var(--fill) var(--value, 20%), var(--track) var(--value, 20%));
   }
+  &::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 22px;
+    height: 22px;
+    margin-top: -7px;
+    border-radius: 50%;
+    background: var(--thumb);
+    border: 3px solid var(--bg);
+    box-shadow: 0 0 0 1px var(--thumb);
+  }
+  &::-moz-range-track { height: 8px; border-radius: 999px; background: var(--track); }
+  &::-moz-range-progress { height: 8px; border-radius: 999px; background: var(--fill); }
+  &::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--thumb);
+    border: 3px solid var(--bg);
+    box-shadow: 0 0 0 1px var(--thumb);
+  }
+}
 
-  /* Dark text on the green, for contrast (white on it is under 3:1). */
-  .button:enabled {
-    color: var(--button-text);
-  }
-  
-  .button:hover {
-    background: var(--green-hover);
-  }
-  
-  .button:disabled {
-    background: var(--grey);
-  }
-  
-  .loader-wrapper {
-    height: 1rem;
-    margin-top: 1rem;
-  }
-  
-  .small-tile {
-    width: 1rem;
-    height: 1rem;
-    border-radius: 100%;
-    border: 1px solid var(--border);
-    appearance: none;
-    padding: 0;
-    flex: none;
-  }
-  
-  .big-tile {
-    width: 3rem;
-    height: 3rem;
-    border-radius: 100%;
-    border: 2px solid var(--border);
-    appearance: none;
-    padding: 0;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    color: white;
-  }
+// ---------------------------------------------------------------------------
+// Status line
+// ---------------------------------------------------------------------------
 
-  /* The current colour in the picker: a tick as well as the green border. */
-  .selected-mark {
-    font-size: 1.5rem;
-    font-weight: 700;
-    line-height: 1;
-    color: #1b1b1b;
-    text-shadow: 0 0 2px white, 0 0 2px white, 0 0 2px white;
-  }
-  
-  .big-tile:hover {
-    cursor: pointer;
-    border-color: var(--green);
-  }
-  
-  .small-tile:hover {
-    cursor: pointer;
-  }
-  
-  .p1-circle {
-    background-color: var(--p1);
-  }
-  
-  .p2-circle {
-    background-color: var(--p2);
-  }
-  .green-border {
-    border-color: var(--green);
-  }
+.app-status { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.turn-text, .victory-text, .status-detail { margin: 0; }
+.victory-text:empty { display: none; }
 
-  /* The last move: a dot in the middle as well as the green border. */
-  .circle.green-border::after {
+.turn-text {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 16px;
+}
+.theme-classic .turn-text {
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  font-family: var(--font-body);
+  font-weight: 800;
+}
+.theme-minimal .app-status { align-items: flex-start; text-align: left; border-top: 2px solid var(--ink); padding-top: 12px; }
+.theme-minimal .turn-text { font-size: 26px; letter-spacing: -0.02em; }
+.theme-arcade .turn-text { font-size: 24px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+.theme-arcade .turn-1 { color: var(--p1); text-shadow: 0 0 18px color-mix(in srgb, var(--p1) 50%, transparent); }
+.theme-arcade .turn-2 { color: var(--p2); text-shadow: 0 0 18px color-mix(in srgb, var(--p2) 50%, transparent); }
+.turn-text.thinking::after { content: '…'; display: inline-block; animation: thinking-pulse 1.2s ease-in-out infinite; }
+
+.victory-text {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 28px;
+  line-height: 1.15;
+}
+.theme-arcade .victory-text { letter-spacing: 0.1em; text-transform: uppercase; color: var(--focus); }
+
+.status-detail { font-size: 13px; color: var(--muted); }
+.keyboard-tip { display: none; }
+@media (min-width: 900px) and (hover: hover) {
+  .keyboard-tip { display: inline; }
+}
+@media (min-width: 900px) {
+  .theme-minimal .turn-text { font-size: 34px; }
+  .theme-arcade .turn-text { font-size: 30px; }
+}
+
+@keyframes thinking-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+// ---------------------------------------------------------------------------
+// Board
+// ---------------------------------------------------------------------------
+
+.connect-four {
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  gap: var(--cell-gap);
+  padding: var(--board-pad);
+  background: var(--board);
+  border-radius: var(--board-radius);
+  box-shadow: var(--board-shadow);
+  &:focus-visible { outline-offset: 6px; }
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cell-gap);
+  padding: 0.8cqw;
+  margin: -0.8cqw;
+  border-radius: 999px;
+}
+@media (hover: hover) {
+  .column.playable:hover { background: var(--col-hover); cursor: pointer; }
+}
+.column.hint { outline: 2px dashed var(--hint-line); outline-offset: -1px; }
+/* The keyboard's column, while the board has focus. */
+.column.selected { box-shadow: 0 0 0 3px var(--selected-line); }
+
+.circle {
+  box-sizing: border-box;
+  position: relative;
+  width: var(--cell);
+  height: var(--cell);
+  border-radius: 50%;
+  background: var(--hole);
+  box-shadow: var(--hole-shadow);
+  border: var(--hole-border);
+}
+.circle.p1, .circle.p2 { border: 0; box-shadow: var(--piece-shadow); }
+.circle.p1, .piece-1 { background-color: var(--p1); }
+.circle.p2, .piece-2 { background-color: var(--p2); }
+.circle.faded { opacity: 0.55; }
+
+// Markings, so the players differ without colour. Dark and translucent where
+// they sit on the piece, so they show on every colour option.
+// Classic: a ring for Player One, stripes for Player Two.
+.p1, .piece-1 {
+  background-image: radial-gradient(circle closest-side, transparent 0 46%, rgba(0, 0, 0, 0.32) 47% 60%, transparent 61%);
+}
+.p2, .piece-2 {
+  background-image: repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.22) 0 3px, transparent 3px 7px);
+}
+.circle.p2 {
+  background-image: repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.22) 0 calc(var(--cell) * 0.07), transparent calc(var(--cell) * 0.07) calc(var(--cell) * 0.17));
+}
+// Minimalist: solid for Player One, a hole in the middle for Player Two.
+.theme-minimal {
+  .p1, .piece-1 { background-image: none; }
+  .p2, .piece-2, .circle.p2 { background-image: radial-gradient(circle closest-side, var(--donut) 0 32%, transparent 34%); }
+}
+// Arcade: a ring for Player One, a diamond for Player Two.
+.theme-arcade {
+  .p1, .piece-1 { background-image: radial-gradient(circle closest-side, transparent 0 40%, rgba(13, 15, 30, 0.92) 42% 58%, transparent 60%); }
+  .p2, .piece-2, .circle.p2 { background-image: none; position: relative; }
+  .p2::before, .piece-2::before {
     content: '';
     position: absolute;
     left: 50%;
     top: 50%;
-    width: 24%;
-    height: 24%;
-    transform: translate(-50%, -50%);
-    border-radius: 100%;
-    background: #1b1b1b;
-    box-shadow: 0 0 0 2px white;
+    width: 30%;
+    height: 30%;
+    transform: translate(-50%, -50%) rotate(45deg);
+    background: rgba(13, 15, 30, 0.92);
   }
-  
-  @media only screen 
-  and (max-width : 1200px) {
-    .connect-four-app {
-      --cell-base: 12vw;
-    }
-    .y:hover {
-      outline-color: transparent;
-    }
-    .r:hover {
-      outline-color: transparent;
-    }
-  }
-  
-  @media only screen 
-  and (max-width : 400px) {
-    .options {
-      gap: 10vw;
-    }
-    .color-picker {
-      width: 22rem;
-    }
-  }
-  @media only screen 
-  and (min-width: 901px)
-  and (max-width : 1100px) {
-    .connect-four-app {
-      --cell-base: 10vw;
-    }
-    .y:hover {
-      outline-color: transparent;
-    }
-    .r:hover {
-      outline-color: transparent;
-    }
-  }
-  
-  @media only screen
-  and (max-width: 375px) {
-    .options {
-    gap: 8vw;
-  }
-  }
+  .circle.p1 { box-shadow: 0 0 calc(var(--cell) * 0.22) color-mix(in srgb, var(--p1) 45%, transparent); }
+  .circle.p2 { box-shadow: 0 0 calc(var(--cell) * 0.22) color-mix(in srgb, var(--p2) 45%, transparent); }
+}
 
-  /* Copyright (c) 2013 John W. Long and Julia Elman
+// The last move: a dot (Classic), a corner badge (Minimalist), a halo (Arcade).
+.circle.last-move::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 24%;
+  height: 24%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #14213D;
+  box-shadow: 0 0 0 2px #FFFFFF;
+}
+.theme-minimal .circle.last-move::after {
+  left: auto;
+  top: -4%;
+  right: -4%;
+  width: 28%;
+  height: 28%;
+  transform: none;
+  box-sizing: border-box;
+  background: var(--bg);
+  border: 3px solid var(--ink);
+  box-shadow: none;
+}
+.theme-arcade .circle.last-move::after {
+  width: auto;
+  height: auto;
+  inset: -12%;
+  transform: none;
+  background: none;
+  border: 2px solid var(--text);
+  box-shadow: none;
+}
 
-Permission is hereby granted, free of charge, to any person obtaining
-a copy of this software and associated documentation files (the
-"Software"), to deal in the Software without restriction, including
-without limitation the rights to use, copy, modify, merge, publish,
-distribute, sublicense, and/or sell copies of the Software, and to
-permit persons to whom the Software is furnished to do so, subject to
-the following conditions:
+// Rows above and below the board: the keyboard's column and the hint.
+.column-markers {
+  display: flex;
+  justify-content: center;
+  gap: var(--cell-gap);
+  padding-inline: var(--board-pad);
+}
+.column-marker {
+  width: var(--cell);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.column-markers-top { height: calc(var(--cell) * 0.82); margin-bottom: 6px; }
+.column-markers-top .column-marker { justify-content: flex-end; }
+.column-markers-bottom { min-height: 30px; margin-top: 14px; }
 
-The above copyright notice and this permission notice shall be
-included in all copies or substantial portions of the Software.
+.selected-marker {
+  display: block;
+  position: relative;
+  width: 72%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.theme-classic .selected-marker { box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.22), 0 5px 0 -2px rgba(20, 33, 61, 0.25); }
+.theme-arcade .selected-marker.piece-1 { box-shadow: 0 0 14px color-mix(in srgb, var(--p1) 70%, transparent); }
+.theme-arcade .selected-marker.piece-2 { box-shadow: 0 0 14px color-mix(in srgb, var(--p2) 70%, transparent); }
+.theme-minimal .selected-marker {
+  width: 0;
+  aspect-ratio: auto;
+  border-radius: 0;
+  background: none;
+  border-left: 10px solid transparent;
+  border-right: 10px solid transparent;
+  border-top: 13px solid var(--ink);
+  &::before { display: none; }
+}
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
-LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
-WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
-@-moz-keyframes throbber-loader {
-    0% {
-      background: #dde2e7;
-    }
-    10% {
-      background: #6b9dc8;
-    }
-    40% {
-      background: #dde2e7;
-    }
-  }
-  @-webkit-keyframes throbber-loader {
-    0% {
-      background: #dde2e7;
-    }
-    10% {
-      background: #6b9dc8;
-    }
-    40% {
-      background: #dde2e7;
-    }
-  }
-  @keyframes throbber-loader {
-    0% {
-      background: #dde2e7;
-    }
-    10% {
-      background: #6b9dc8;
-    }
-    40% {
-      background: #dde2e7;
-    }
-  }
-  /* :not(:required) hides these rules from IE9 and below */
-  .throbber-loader:not(:required) {
-    -moz-animation: throbber-loader 2000ms 300ms infinite ease-out;
-    -webkit-animation: throbber-loader 2000ms 300ms infinite ease-out;
-    animation: throbber-loader 2000ms 300ms infinite ease-out;
-    background: #dde2e7;
-    display: inline-block;
-    position: relative;
-    text-indent: -9999px;
-    width: 0.9em;
-    height: 1.5em;
-    margin: 0 1.6em;
-  }
-  .throbber-loader:not(:required):before, .throbber-loader:not(:required):after {
-    background: #dde2e7;
-    content: '\x200B';
-    display: inline-block;
-    width: 0.9em;
-    height: 1.5em;
-    position: absolute;
-    top: 0;
-  }
-  .throbber-loader:not(:required):before {
-    -moz-animation: throbber-loader 2000ms 150ms infinite ease-out;
-    -webkit-animation: throbber-loader 2000ms 150ms infinite ease-out;
-    animation: throbber-loader 2000ms 150ms infinite ease-out;
-    left: -1.6em;
-  }
-  .throbber-loader:not(:required):after {
-    -moz-animation: throbber-loader 2000ms 450ms infinite ease-out;
-    -webkit-animation: throbber-loader 2000ms 450ms infinite ease-out;
-    animation: throbber-loader 2000ms 450ms infinite ease-out;
-    right: -1.6em;
-  }
+.column-number { display: none; }
+.theme-minimal {
+  .column-markers-bottom { border-top: 2px solid var(--ink); padding-top: 8px; margin-top: 12px; }
+  .column-number { display: block; font-family: var(--font-display); font-weight: 600; font-size: 14px; color: var(--muted); }
+}
+
+.hint-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.theme-classic .hint-marker { padding: 3px 9px; border-radius: 999px; background: #FFF4C2; color: #5C4300; border: 2px dashed #B98A00; }
+.theme-minimal .hint-marker { font-weight: 600; color: var(--ink); }
+.theme-arcade .hint-marker { font-family: var(--font-display); font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--focus); }
+
+// ---------------------------------------------------------------------------
+// Actions
+// ---------------------------------------------------------------------------
+
+.app-actions { display: flex; justify-content: center; gap: 10px; }
+.theme-minimal .app-actions { justify-content: flex-start; }
+@media (max-width: 899px) {
+  .theme-minimal .app-actions { display: grid; grid-template-columns: 1fr 1fr; }
+}
+
+.button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: var(--btn-radius);
+  background: var(--primary-bg);
+  color: var(--primary-text);
+  box-shadow: var(--primary-shadow);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 17px;
+  cursor: pointer;
+  touch-action: manipulation;
+  &:disabled { opacity: 0.45; cursor: default; }
+}
+.theme-minimal .button { font-family: var(--font-body); font-size: 15px; }
+.theme-arcade .button { font-weight: 700; font-size: 15px; letter-spacing: 0.14em; text-transform: uppercase; }
+
+.hint-button {
+  background: var(--secondary-bg);
+  color: var(--secondary-text);
+  border: 2px solid var(--secondary-border);
+  box-shadow: none;
+  padding: 0 18px;
+}
+.theme-minimal .hint-button { border-width: 1.5px; }
+
+// ---------------------------------------------------------------------------
+// Colour picker
+// ---------------------------------------------------------------------------
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.color-picker {
+  position: relative;
+  box-sizing: border-box;
+  max-width: calc(100vw - 32px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  padding: 56px 32px 36px;
+  border-radius: 20px;
+  background: var(--dialog);
+  color: var(--text);
+}
+
+.close-button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 44px;
+  height: 44px;
+  appearance: none;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.big-tile {
+  appearance: none;
+  position: relative;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  cursor: pointer;
+  &.chosen { box-shadow: 0 0 0 3px var(--dialog), 0 0 0 6px var(--focus); }
+}
+
+/* The current colour in the picker: a tick as well as the ring. */
+.selected-mark {
+  position: relative;
+  z-index: 1;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+  color: #1b1b1b;
+  text-shadow: 0 0 2px white, 0 0 2px white, 0 0 2px white;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turn-text.thinking::after { animation: none; }
+}

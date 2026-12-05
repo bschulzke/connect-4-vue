@@ -1,8 +1,12 @@
 <template>
     <div class="slider-wrapper">
+      <div class="slider-head">
+        <label :for="inputId"><span class="visually-hidden">{{ name }}</span> Difficulty</label>
+        <span class="slider-value" aria-hidden="true">{{ Number(modelValue) }} of 5</span>
+      </div>
       <input :id="inputId" :disabled="optionsDisabled" :value="modelValue" @input="onInput" type="range" min="0" max="5"
-        :aria-valuetext="valueText">
-      <label :for="inputId"><span class="visually-hidden">{{ name }}</span> Difficulty</label>
+        :aria-valuetext="valueText" :style="{ '--value': `${Number(modelValue) * 20}%` }">
+      <div class="slider-ends" aria-hidden="true"><span>Easy</span><span>Hard</span></div>
     </div>
 </template>
 
