@@ -5,6 +5,8 @@
     right: 0;
     bottom: 0;
     background-color: var(--overlay);
+    /* Above the board's circles, which are positioned (for the last-move dot). */
+    z-index: 1;
     display: flex;
     justify-content: center;
     align-items: center;
@@ -23,52 +25,113 @@
     color: rgb(255, 45, 45);
   }
   
-  .fa-x {
+  /* Icon buttons and links: no button chrome, just the icon. */
+  .close-button, .hint-button, .github-link {
+    appearance: none;
+    background: none;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    font: inherit;
+    line-height: 1;
     color: var(--grey);
-    position: absolute;
-    top: 0;
-    right: 0;
-    padding-right: 1rem;
-    padding-top: 1rem;
+    cursor: pointer;
   }
-  
-  .fa-lightbulb {
+
+  .close-button {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+  }
+
+  .hint-button {
     left: 1rem;
     bottom: 1rem;
     position: absolute;
     opacity: 75%;
-    color: var(--grey);
-    &:hover {
-        cursor: pointer;
+    &:disabled {
+      opacity: 30%;
+      cursor: default;
     }
   }
-  
-  .fa-github {
+
+  .github-link {
     right: 1rem;
     bottom: 1rem;
     position: absolute;
     opacity: 75%;
-    color: var(--grey);
   }
-  
-  .fa-github:hover {
-    cursor: pointer;
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
-  
-  .fa-x:hover {
-    cursor: pointer;
+
+  /* Keyboard focus is always visible. */
+  :focus-visible {
+    outline: 3px solid var(--focus, #1a5fb4);
+    outline-offset: 2px;
+  }
+
+  .connect-four-app {
+    /* Circles are sized against this box, so a scrollbar or an iframe never makes them overflow. */
+    container-type: inline-size;
+    --focus: var(--text-color);
+    /* Old sizes, capped so 7 circles and their gaps fit the width. */
+    --cell-base: 12vh;
+    --cell: min(var(--cell-base), calc((100cqw - 7 * 4px - 6 * 3px - 6px) / 7));
   }
   
   label {
     font-size: 0.8rem;
-    color: var(--grey);
+    /* Darker than --grey so the text has 4.5:1 contrast. */
+    color: var(--label-color);
   }
   .connect-four {
     display: flex;
     justify-content: center;
     align-items: center;
     gap: 3px;
-    width: 100%;
+    width: fit-content;
+    margin: 0 auto;
+    border-radius: 5px;
+    &:focus-visible {
+      outline-offset: 4px;
+    }
+  }
+
+  /* Row under the board: an arrow under the keyboard's column and a bulb under the hint. */
+  .column-markers {
+    display: flex;
+    justify-content: center;
+    gap: 3px;
+    height: 1.25rem;
+    margin-top: 0.25rem;
+  }
+
+  .column-marker {
+    width: calc(var(--cell) + 4px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.9rem;
+    line-height: 1;
+  }
+
+  .selected-marker {
+    color: var(--text-color);
+  }
+
+  .hint-marker {
+    color: var(--green);
   }
   .options {
     display: flex;
@@ -109,15 +172,28 @@
   }
   .circle {
     border: 2px solid var(--border);
-    height: 12vh;
-    width: 12vh;
+    height: var(--cell);
+    width: var(--cell);
     border-radius: 100%;
+    position: relative;
   }
   .p1 {
     background-color: var(--p1);
   }
   .p2 {
     background-color: var(--p2);
+  }
+
+  /* Patterns, so the players differ without colour: a ring for player one,
+     stripes for player two. Dark and translucent, so they show on every colour option. */
+  .p1, .piece-1 {
+    background-image: radial-gradient(circle closest-side, transparent 0 46%, rgba(0, 0, 0, 0.5) 47% 62%, transparent 63%);
+  }
+  .p2, .piece-2 {
+    background-image: repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.38) 0 2px, transparent 2px 5px);
+  }
+  .p2 {
+    background-image: repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.38) 0 calc(var(--cell) * 0.07), transparent calc(var(--cell) * 0.07) calc(var(--cell) * 0.17));
   }
   .faded {
     opacity: 50%;
@@ -133,6 +209,13 @@
   
   .hint {
     outline-color: var(--green);
+    outline-style: dashed;
+  }
+
+  /* The keyboard's column, while the board has focus. Beats hover and hint. */
+  .column.selected {
+    outline: 3px solid var(--text-color);
+    outline-offset: 1px;
   }
   
   /* CSS */
@@ -157,6 +240,11 @@
     border: 0;
     max-height: 3rem;
   }
+
+  /* Dark text on the green, for contrast (white on it is under 3:1). */
+  .button:enabled {
+    color: var(--button-text);
+  }
   
   .button:hover {
     background: var(--green-hover);
@@ -176,6 +264,9 @@
     height: 1rem;
     border-radius: 100%;
     border: 1px solid var(--border);
+    appearance: none;
+    padding: 0;
+    flex: none;
   }
   
   .big-tile {
@@ -183,6 +274,21 @@
     height: 3rem;
     border-radius: 100%;
     border: 2px solid var(--border);
+    appearance: none;
+    padding: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: white;
+  }
+
+  /* The current colour in the picker: a tick as well as the green border. */
+  .selected-mark {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1;
+    color: #1b1b1b;
+    text-shadow: 0 0 2px white, 0 0 2px white, 0 0 2px white;
   }
   
   .big-tile:hover {
@@ -204,12 +310,25 @@
   .green-border {
     border-color: var(--green);
   }
+
+  /* The last move: a dot in the middle as well as the green border. */
+  .circle.green-border::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 24%;
+    height: 24%;
+    transform: translate(-50%, -50%);
+    border-radius: 100%;
+    background: #1b1b1b;
+    box-shadow: 0 0 0 2px white;
+  }
   
   @media only screen 
   and (max-width : 1200px) {
-    .circle {
-      height: 12vw;
-      width: 12vw;
+    .connect-four-app {
+      --cell-base: 12vw;
     }
     .y:hover {
       outline-color: transparent;
@@ -231,9 +350,8 @@
   @media only screen 
   and (min-width: 901px)
   and (max-width : 1100px) {
-    .circle {
-      height: 10vw;
-      width: 10vw;
+    .connect-four-app {
+      --cell-base: 10vw;
     }
     .y:hover {
       outline-color: transparent;
