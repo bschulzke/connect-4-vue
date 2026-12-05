@@ -24,5 +24,7 @@ git add --all
 git commit
 ```
 ```
+
+https://bschulzke.github.io/connect-4-vue/
 git subtree push --prefix dist origin dist
 ```
