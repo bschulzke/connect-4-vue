@@ -251,3 +251,9 @@ test('no requests to other hosts', async ({ page }) => {
   expect(urls.length).toBeGreaterThan(0);
   expect(foreignRequests(urls)).toEqual([]);
 });
+
+// TEMPORARY: deliberately failing test to check the CI failure artifact. Not for merging.
+test('deliberate failure (CI artifact check)', async ({ page }) => {
+  await page.goto(APP_URL);
+  await expect(page.getByText('this text does not exist')).toBeVisible({ timeout: 2000 });
+});
