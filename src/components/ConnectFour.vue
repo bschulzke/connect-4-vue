@@ -173,6 +173,12 @@ function playerMove(colIndex: number) {
 }
 
 function getHint() {
+  // Only on a human's turn with nothing pending: a request sent while the AI
+  // is thinking would replace its reply handler, and after the game is over
+  // there is no player to give a hint to.
+  if (!boardUnlocked.value || gameOver.value) {
+    return;
+  }
   worker.postMessage(request(5));
   isLoading.value = true;
   worker.onmessage = (e: MessageEvent<AgentReply>) => {
