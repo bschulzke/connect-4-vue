@@ -12,6 +12,14 @@ The choice is saved in the browser (`localStorage`) where that's allowed. A page
 
 Screenshots of each theme are in [`docs/screenshots/`](docs/screenshots/).
 
+## Playing
+
+- **Mouse:** hovering a column shows where your piece would land; click to drop it.
+- **Touch:** press a column to aim, slide left or right to move the aim, and let go to drop. Drag well above or below the board to cancel. A quick tap drops straight away. Touches that start on the board don't scroll the page.
+- **Keyboard:** Tab to the board, Left and Right to choose a column (Home and End jump to the ends), Enter or Space to drop. The cursor only shows when you're using the keyboard.
+
+On phones and other narrow or short screens (under 760 px wide or 500 px tall) the game fits on one screen with no scrolling: the theme, players, difficulty and colours move into a **Settings** sheet, also opened by tapping either player. Turned sideways, the board sits on the left. If a screen is too small even for that (very large text, a tiny embed), the page scrolls instead of cutting anything off.
+
 ## Project setup
 
 Needs Node 22 (see `.nvmrc`).
@@ -48,10 +56,10 @@ npx playwright install chromium firefox   # once
 npm run e2e
 ```
 
-`npm run e2e` builds the app and runs the Playwright tests in `tests/e2e/` in Chromium and Firefox: keyboard play, screen-reader announcements, an axe-core scan of every theme in light and dark, the theme switcher, requests to other hosts, layout widths, and the app embedded in sandboxed iframes. `tests/e2e/server.mjs` serves `dist/` and the iframe harness on ports 4310-4312. `npm run e2e:screenshots` rewrites the screenshots in `docs/screenshots/` (it is not part of `npm run e2e`).
+`npm run e2e` builds the app and runs the Playwright tests in `tests/e2e/` in Chromium, Firefox and WebKit (Safari's engine): keyboard play, screen-reader announcements, an axe-core scan of every theme in light and dark, the theme switcher, mouse, touch and keyboard aiming, the one-screen phone layout and its settings sheet, requests to other hosts, layout widths, and the app embedded in sandboxed iframes. `tests/e2e/server.mjs` serves `dist/` and the iframe harness on ports 4310-4312. `npm run e2e:screenshots` rewrites the screenshots in `docs/screenshots/` (it is not part of `npm run e2e`).
 
 ### Continuous integration
-`.github/workflows/ci.yml` runs on every pull request and on `master` after each merge, in two jobs: `checks` (lint, type-check, unit and characterization tests, build) and `e2e` (the Playwright tests in Chromium and Firefox). When an e2e test fails, the Playwright report and traces are attached to the run as the `playwright-report` artifact.
+`.github/workflows/ci.yml` runs on every pull request and on `master` after each merge, in two jobs: `checks` (lint, type-check, unit and characterization tests, build) and `e2e` (the Playwright tests in Chromium, Firefox and WebKit). When an e2e test fails, the Playwright report and traces are attached to the run as the `playwright-report` artifact.
 
 `CLAUDE.md` lists the same commands, and the rules for changing the game logic and the AI.
 
