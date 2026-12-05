@@ -7,6 +7,8 @@ export default defineConfig(({ command, isPreview }) => ({
   base: command === 'build' || isPreview ? '/connect-4-vue/' : '/',
   plugins: [vue()],
   worker: {
-    format: 'es',
+    // A classic worker: Chromium won't run a module worker from a blob: URL
+    // in an opaque-origin (sandboxed) frame; a classic one runs everywhere.
+    format: 'iife',
   },
 }));

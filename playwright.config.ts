@@ -6,6 +6,10 @@ export default defineConfig({
   testDir: 'tests/e2e',
   testMatch: '**/*.spec.ts',
   fullyParallel: true,
+  // The AI search is CPU-bound; more parallel browsers just slow each other down.
+  workers: 4,
+  // Whole games against the AI, and Firefox's slower level-5 hints, need longer than 30 s.
+  timeout: 120_000,
   forbidOnly: !!process.env.CI,
   reporter: [['list']],
   use: {
