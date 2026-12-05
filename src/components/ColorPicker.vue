@@ -8,7 +8,7 @@
         v-for="color in colorOptions"
         v-bind:key="color"
         type="button"
-        :class="['big-tile', `piece-${player}`, {'green-border': color == playerColor}]"
+        :class="['big-tile', `piece-${player}`, {chosen: color == playerColor}]"
         :style="{ 'background-color': color }"
         :aria-label="colorName(color)"
         :aria-pressed="color == playerColor"
@@ -20,7 +20,8 @@
 <script setup lang="ts">
 import { computed, onMounted, useTemplateRef } from 'vue';
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
-import { colorName, playerName } from '../game/players.ts';
+import { playerName } from '../game/players.ts';
+import { colorName } from '../theme.ts';
 
 const props = defineProps<{
   player: 1 | 2;
