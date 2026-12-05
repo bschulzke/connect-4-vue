@@ -194,7 +194,7 @@ class AlphaBetaPlayer {
         }
     
         function checkDiagonal(b) {
-          for (let op of [null, (board) => [...board].map(row => row.reverse())]) {
+          for (let op of [null, (board) => [...board].map(row => [...row].reverse())]) {
               let opBoard = op ? op([...b]) : [...b];
     
               let rootDiag = opBoard.map((row, i) => row[i]).map(Number);
@@ -267,7 +267,7 @@ class AlphaBetaPlayer {
         utility -= 0.1 * this.countThreats(board, `${otherPlayerNum}${otherPlayerNum}0`);
         utility -= 0.1 * this.countThreats(board, `0${otherPlayerNum}${otherPlayerNum}`);
         utility -= 0.1 * this.countThreats(board, `${otherPlayerNum}0${otherPlayerNum}`);
-        utility -= 0.1 * this.countThreats(board, `0${otherPlayerNum}0${otherPlayerNum}0$}`);
+        utility -= 0.5 * this.countThreats(board, `0${otherPlayerNum}0${otherPlayerNum}0`);
         utility -= 0.5 * this.countThreats(board, `0${otherPlayerNum}${otherPlayerNum}0`);
 
         return utility;
@@ -277,23 +277,30 @@ class AlphaBetaPlayer {
     countThreats(board, threat) {
         let threatCount = 0;
         
-        function checkHorizontal(b) {
+        // The board is column-major (board[col][row]): the lines in `b` are
+        // columns and the transposed lines are rows. Threats along a row count
+        // 1x; threats in a column count 0.2x.
+        function countLines(lines) {
             let count = 0;
-            for (const row of b) {
-                if (row.join('').includes(threat)) {
+            for (const line of lines) {
+                if (line.join('').includes(threat)) {
                     count += 1;
                 }
             }
             return count;
         }
+
+        function checkHorizontal(b) {
+            return countLines(b[0].map((_, i) => b.map(col => col[i])));
+        }
     
         function checkVertical(b) {
-            return 0.2 * checkHorizontal(b[0].map((_, i) => b.map(row => row[i])));
+            return 0.2 * countLines(b);
         }
     
         function checkDiagonal(b) {
             let count = 0;
-            for (let op of [null, (board) => [...board].map(row => row.reverse())]) {
+            for (let op of [null, (board) => [...board].map(row => [...row].reverse())]) {
                 let opBoard = op ? op([...b]) : [...b];
       
                 let rootDiag = opBoard.map((row, i) => row[i]).map(Number);
