@@ -18,12 +18,15 @@ async function midGame(page: Page, scope: Page | Frame) {
   }
   await hint.click();
   await expect(announcer).toHaveText(/^Hint/, { timeout: AI_TIMEOUT });
+  // Back to the board by keyboard, so its cursor shows (a click wouldn't show it).
   await board.focus();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowRight');
 }
 
 for (const theme of THEMES) {
   for (const [width, height] of [
-    [390, 844],
+    [390, 664], // iPhone Safari's visible area with its toolbars
     [1280, 800],
   ]) {
     test(`${theme} ${width}`, async ({ page }) => {
@@ -34,6 +37,22 @@ for (const theme of THEMES) {
     });
   }
 }
+
+for (const theme of THEMES) {
+  test(`${theme} settings sheet`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await page.goto(`${APP_URL}?theme=${theme}`);
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.screenshot({ path: `docs/screenshots/${theme}-390-settings.png` });
+  });
+}
+
+test('classic phone landscape', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto(APP_URL);
+  await midGame(page, page);
+  await page.screenshot({ path: 'docs/screenshots/classic-844x390-landscape.png' });
+});
 
 for (const theme of ['classic', 'minimal'] as const) {
   test(`${theme} dark`, async ({ page }) => {
