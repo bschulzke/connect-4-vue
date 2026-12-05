@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {
+  AI_TIMEOUT,
   APP_URL,
   app,
   foreignRequests,
@@ -133,12 +134,12 @@ test.describe('announcements', () => {
 
     await board.focus();
     await page.keyboard.press('Enter');
-    await expect(announcer).toHaveText(/^Player Two, column [1-7]$/, { timeout: 10_000 });
+    await expect(announcer).toHaveText(/^Player Two, column [1-7]$/, { timeout: AI_TIMEOUT });
 
     await expect(hint).toBeEnabled();
     await hint.click();
     await expect(hint).toBeDisabled();
-    await expect(announcer).toHaveText(/^Hint: column [1-7]$/, { timeout: 10_000 });
+    await expect(announcer).toHaveText(/^Hint: column [1-7]$/, { timeout: AI_TIMEOUT });
     const hinted = Number((await announcer.textContent())!.match(/\d/)![0]) - 1;
     await expect(page.locator(`#board-col-${hinted}`)).toHaveClass(/hint/);
     await expect(page.locator('.hint-marker')).toHaveCount(1);
@@ -222,7 +223,7 @@ test.describe('axe', () => {
       await page.keyboard.press('Enter');
       await waitForHumanTurnOrEnd(page);
       await hint.click();
-      await expect(page.locator('.hint-marker')).toHaveCount(1, { timeout: 10_000 });
+      await expect(page.locator('.hint-marker')).toHaveCount(1, { timeout: AI_TIMEOUT });
       await scan('mid-game with a hint');
 
       await page.getByRole('button', { name: "Change Player One's colour" }).click();
@@ -244,7 +245,7 @@ test('no requests to other hosts', async ({ page }) => {
   await page.keyboard.press('Enter');
   await waitForHumanTurnOrEnd(page);
   await hint.click();
-  await expect(page.locator('.hint-marker')).toHaveCount(1, { timeout: 10_000 });
+  await expect(page.locator('.hint-marker')).toHaveCount(1, { timeout: AI_TIMEOUT });
   await board.focus();
   await playKeyboardGame(page, page);
   expect(urls.length).toBeGreaterThan(0);

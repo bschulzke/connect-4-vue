@@ -1,5 +1,6 @@
 import { test, expect, type Frame, type Page } from '@playwright/test';
 import {
+  AI_TIMEOUT,
   APP_URL,
   app,
   appFrame,
@@ -15,10 +16,10 @@ async function moveReplyHint(frame: Frame) {
   const { columns, p1, p2, hint, announcer } = app(frame);
   await columns.nth(2).click();
   await expect(p1).toHaveCount(1);
-  await expect(p2).toHaveCount(1, { timeout: 10_000 });
+  await expect(p2).toHaveCount(1, { timeout: AI_TIMEOUT });
   await waitForHumanTurnOrEnd(frame);
   await hint.click();
-  await expect(announcer).toHaveText(/^Hint: column [1-7]$/, { timeout: 10_000 });
+  await expect(announcer).toHaveText(/^Hint: column [1-7]$/, { timeout: AI_TIMEOUT });
   await expect(frame.locator('.column.hint')).toHaveCount(1);
 }
 
@@ -37,6 +38,32 @@ test.describe('sandboxed iframe', () => {
     const frame = await appFrame(page);
     await moveReplyHint(frame);
     expect(foreignRequests(urls)).toEqual([]);
+  });
+
+  // An opaque origin: the page's module script and stylesheet are fetched
+  // with CORS, so the server must send Access-Control-Allow-Origin (GitHub
+  // Pages sends "*"). The AI worker is inlined, so it starts here too.
+  test('works with sandbox="allow-scripts" when the server sends CORS headers', async ({ page }) => {
+    const urls = recordRequests(page);
+    await page.setViewportSize({ width: 390, height: 600 });
+    await page.goto(harnessUrl({ sandbox: 'allow-scripts', cors: true }));
+    const frame = await appFrame(page);
+    await moveReplyHint(frame);
+    expect(foreignRequests(urls)).toEqual([]);
+  });
+
+  test('does not load with sandbox="allow-scripts" when the server sends no CORS headers', async ({ page }) => {
+    const blocked: string[] = [];
+    page.on('requestfailed', (request) => blocked.push(new URL(request.url()).pathname));
+    page.on('console', (message) => {
+      if (/CORS|Cross-Origin/i.test(message.text())) blocked.push(message.text());
+    });
+    await page.goto(harnessUrl({ sandbox: 'allow-scripts', cors: false }));
+    const frame = await appFrame(page);
+    await page.waitForTimeout(1500);
+    // Pinned as a known limitation of the host, not the app: see the PR.
+    await expect(app(frame).board).toHaveCount(0);
+    expect(blocked.length).toBeGreaterThan(0);
   });
 
   test('a keyboard-only game works in the iframe', async ({ page }) => {

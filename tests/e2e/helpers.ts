@@ -5,6 +5,12 @@ export const APP_URL = 'http://localhost:4310/connect-4-vue/';
 export const APP_ORIGINS = ['http://localhost:4310', 'http://localhost:4312'];
 export const HARNESS_ORIGIN = 'http://localhost:4311';
 
+/**
+ * How long to wait for the AI. A level-5 hint takes about 2.5 s in Chromium
+ * and 8-10 s in Firefox on a laptop, more with tests running in parallel.
+ */
+export const AI_TIMEOUT = 30_000;
+
 export function harnessUrl({ sandbox = 'none', cors = false, width = 390, height = 600 } = {}): string {
   const query = new URLSearchParams({ sandbox, cors: cors ? '1' : '0', width: String(width), height: String(height) });
   return `${HARNESS_ORIGIN}/harness.html?${query}`;
@@ -50,7 +56,7 @@ export async function waitForHumanTurnOrEnd(scope: Page | Frame): Promise<boolea
   const { board, victory } = app(scope);
   await expect
     .poll(async () => (await victory.textContent())?.trim() || (await board.getAttribute('aria-disabled')), {
-      timeout: 15_000,
+      timeout: AI_TIMEOUT,
     })
     .not.toBe('true');
   return ((await victory.textContent()) ?? '').trim() !== '';
@@ -68,7 +74,7 @@ export async function playKeyboardGame(page: Page, scope: Page | Frame): Promise
     if (turn % 3 === 2) await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Enter');
   }
-  await expect(victory).toHaveText(/wins!|Cat's game!/, { timeout: 15_000 });
+  await expect(victory).toHaveText(/wins!|Cat's game!/, { timeout: AI_TIMEOUT });
   return ((await victory.textContent()) ?? '').trim();
 }
 

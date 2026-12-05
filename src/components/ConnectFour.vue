@@ -105,9 +105,15 @@ import { gameStatus } from '../game/status.ts';
 import { playerName } from '../game/players.ts';
 import type { Level } from '../ai/alphaBeta.ts';
 import type { AgentReply, AgentRequest } from '../ai/chooseMove.ts';
+// The worker is bundled into this script and started from a blob: URL, not
+// fetched from its own file. In an iframe sandboxed without
+// allow-same-origin the page's origin is opaque, and browsers refuse
+// new Worker(url) for a file from the server ("cannot be accessed from
+// origin 'null'"), but allow a blob the page made itself.
+import AgentWorker from '../ai/agent.worker.ts?worker&inline';
 
 function createWorker(): Worker {
-  return new Worker(new URL('../ai/agent.worker.ts', import.meta.url), { type: 'module' });
+  return new AgentWorker();
 }
 
 let worker = createWorker();

@@ -1,5 +1,5 @@
 import { test, expect, type Frame, type Page } from '@playwright/test';
-import { APP_URL, app, appFrame, harnessUrl, waitForHumanTurnOrEnd } from './helpers.ts';
+import { AI_TIMEOUT, APP_URL, app, appFrame, harnessUrl, waitForHumanTurnOrEnd } from './helpers.ts';
 
 // Writes docs/screenshots/. Opt-in (npm run e2e:screenshots), so a normal
 // e2e run skips this file and doesn't rewrite the committed images.
@@ -15,7 +15,7 @@ async function midGame(page: Page, scope: Page | Frame) {
     if (key === 'Enter') await waitForHumanTurnOrEnd(scope);
   }
   await hint.click();
-  await expect(announcer).toHaveText(/^Hint/, { timeout: 10_000 });
+  await expect(announcer).toHaveText(/^Hint/, { timeout: AI_TIMEOUT });
   await board.focus();
 }
 
