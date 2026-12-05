@@ -4,6 +4,14 @@
 
 Play Connect Four against a friend or an alpha-beta search AI. Built with Vue 3, TypeScript and Vite; the AI runs in a Web Worker.
 
+## Themes
+
+Three looks, switched with the Theme control at the top of the page: **Classic** (the physical game, the default), **Minimalist** (ink and paper) and **Arcade** (dark and glowing). Classic and Minimalist follow the system's light or dark setting; Arcade is always dark. In every theme the two players' pieces differ by a marking (ring and stripes, solid and hollow, ring and diamond) as well as by colour, and each theme has its own six piece colours.
+
+The choice is saved in the browser (`localStorage`) where that's allowed. A page can also pick one with `?theme=classic`, `?theme=minimal` or `?theme=arcade`, which wins over the saved choice, for example in an embed's `src`.
+
+Screenshots of each theme are in [`docs/screenshots/`](docs/screenshots/).
+
 ## Project setup
 
 Needs Node 22 (see `.nvmrc`).
@@ -40,7 +48,7 @@ npx playwright install chromium firefox   # once
 npm run e2e
 ```
 
-`npm run e2e` builds the app and runs the Playwright tests in `tests/e2e/` in Chromium and Firefox: keyboard play, screen-reader announcements, an axe-core scan, requests to other hosts, and the app embedded in sandboxed iframes. `tests/e2e/server.mjs` serves `dist/` and the iframe harness on ports 4310-4312. `npm run e2e:screenshots` rewrites the screenshots in `docs/screenshots/` (it is not part of `npm run e2e`).
+`npm run e2e` builds the app and runs the Playwright tests in `tests/e2e/` in Chromium and Firefox: keyboard play, screen-reader announcements, an axe-core scan of every theme in light and dark, the theme switcher, requests to other hosts, layout widths, and the app embedded in sandboxed iframes. `tests/e2e/server.mjs` serves `dist/` and the iframe harness on ports 4310-4312. `npm run e2e:screenshots` rewrites the screenshots in `docs/screenshots/` (it is not part of `npm run e2e`).
 
 ### Continuous integration
 `.github/workflows/ci.yml` runs on every pull request and on `master` after each merge, in two jobs: `checks` (lint, type-check, unit and characterization tests, build) and `e2e` (the Playwright tests in Chromium and Firefox). When an e2e test fails, the Playwright report and traces are attached to the run as the `playwright-report` artifact.
@@ -48,7 +56,7 @@ npm run e2e
 `CLAUDE.md` lists the same commands, and the rules for changing the game logic and the AI.
 
 ### Embedding
-The app can be embedded in an `<iframe>`. It makes no requests except for its own files.
+The app can be embedded in an `<iframe>`. It makes no requests except for its own files: the fonts (Fredoka, Nunito, Space Grotesk, Inter and Chakra Petch, all under the SIL Open Font License, from [Fontsource](https://fontsource.org)) are bundled with it. Add `?theme=…` to the `src` to choose a theme.
 
 - `sandbox="allow-scripts allow-same-origin"`: everything works.
 - `sandbox="allow-scripts"`: works if the server sends `Access-Control-Allow-Origin` (GitHub Pages sends `*`), because the sandboxed page has an opaque origin and fetches its scripts with CORS. Without that header the page doesn't load.
