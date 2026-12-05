@@ -8,6 +8,7 @@ import {
   harnessUrl,
   playKeyboardGame,
   recordRequests,
+  setPlayerType,
   waitForHumanTurnOrEnd,
 } from './helpers.ts';
 
@@ -22,6 +23,8 @@ async function moveReplyHint(frame: Frame) {
   await expect(announcer).toHaveText(/^Hint: column [1-7]$/, { timeout: AI_TIMEOUT });
   await expect(frame.locator('.column.hint')).toHaveCount(1);
 }
+
+const THEME_LABEL: Record<string, string> = { classic: 'Classic', minimal: 'Minimalist', arcade: 'Arcade' };
 
 async function hasHorizontalOverflow(scope: Page | Frame): Promise<{ scrollWidth: number; clientWidth: number }> {
   return scope.evaluate(() => ({
@@ -103,30 +106,35 @@ test.describe('sandboxed iframe', () => {
 });
 
 test.describe('no horizontal scrolling', () => {
+  for (const theme of ['classic', 'minimal', 'arcade'])
   for (const [width, height] of [
     [390, 844],
     [390, 600],
+    // Around the widths where the layouts change (900 px Minimalist, 1100 px Classic and Arcade).
+    [900, 700],
+    [1100, 900],
     [1280, 800],
     [1280, 600],
   ]) {
-    test(`full page at ${width}x${height}`, async ({ page }) => {
+    test(`full page at ${width}x${height} (${theme})`, async ({ page }) => {
       await page.setViewportSize({ width, height });
-      await page.goto(APP_URL);
+      await page.goto(`${APP_URL}?theme=${theme}`);
       await expect(app(page).board).toBeVisible();
       const { scrollWidth, clientWidth } = await hasHorizontalOverflow(page);
       expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
       // Both players' AI controls showing is the widest the options row gets.
-      await page.getByLabel('Player One', { exact: true }).selectOption('AI');
+      await setPlayerType(page, 'Player One', 'AI');
       const after = await hasHorizontalOverflow(page);
       expect(after.scrollWidth).toBeLessThanOrEqual(after.clientWidth);
     });
 
-    test(`iframe at ${width}x${height}`, async ({ page }) => {
+    test(`iframe at ${width}x${height} (${theme})`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await page.goto(harnessUrl({ sandbox: 'allow-scripts allow-same-origin', width, height }));
       const frame = await appFrame(page);
       await expect(app(frame).board).toBeVisible();
-      await frame.getByLabel('Player One', { exact: true }).selectOption('AI');
+      await frame.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: THEME_LABEL[theme] }).check();
+      await setPlayerType(frame, 'Player One', 'AI');
       const { scrollWidth, clientWidth } = await hasHorizontalOverflow(frame);
       expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
       // The board itself fits in the frame's width.

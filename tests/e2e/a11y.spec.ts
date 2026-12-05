@@ -7,6 +7,7 @@ import {
   foreignRequests,
   playKeyboardGame,
   recordRequests,
+  setPlayerType,
   tabToBoard,
   waitForHumanTurnOrEnd,
 } from './helpers.ts';
@@ -49,10 +50,11 @@ test.describe('keyboard play', () => {
   test('arrows, Home and End move the selection and skip full columns', async ({ page }) => {
     await page.goto(APP_URL);
     const { board, p1, p2 } = app(page);
-    // Human against human, chosen with the keyboard: Player Two's select.
-    await page.getByLabel('Player Two', { exact: true }).focus();
-    await page.keyboard.press('ArrowUp');
-    await expect(page.getByLabel('Player Two', { exact: true })).toHaveValue('Human');
+    // Human against human, chosen with the keyboard: Player Two's Human/AI switch.
+    const p2Type = page.getByRole('radiogroup', { name: 'Player Two', exact: true });
+    await p2Type.getByRole('radio', { name: 'AI' }).focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(p2Type.getByRole('radio', { name: 'Human' })).toBeChecked();
 
     await board.focus();
     await expect(board).toHaveAttribute('aria-activedescendant', 'board-col-3');
@@ -93,23 +95,27 @@ test.describe('keyboard play', () => {
   test('the tab order is logical', async ({ page }) => {
     await page.goto(APP_URL);
     const order: string[] = [];
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 9; i++) {
       await page.keyboard.press('Tab');
       order.push(
         await page.evaluate(() => {
-          const el = document.activeElement as HTMLElement;
-          return el.getAttribute('aria-label') || (el as HTMLInputElement).labels?.[0]?.textContent?.trim() || el.textContent?.trim() || el.tagName;
+          const el = document.activeElement as HTMLInputElement;
+          const label = el.labels?.[0]?.textContent?.trim();
+          // A radio button: its group's name and its own, e.g. "Player One: Human".
+          if (el.type === 'radio') return `${el.closest('[role=radiogroup]')?.getAttribute('aria-label')}: ${label}`;
+          return el.getAttribute('aria-label') || label || el.textContent?.trim() || el.tagName;
         }),
       );
     }
     expect(order).toEqual([
+      'Theme: Classic',
       "Change Player One's colour",
-      'Player One',
-      // Start/Restart is disabled until there is a game to restart.
+      'Player One: Human',
       "Change Player Two's colour",
-      'Player Two',
+      'Player Two: AI',
       'Player Two Difficulty',
       'Board',
+      // Start/Restart is disabled until there is a game to restart.
       'Hint',
       'Source code on GitHub (opens in a new tab)',
     ]);
@@ -165,7 +171,7 @@ test.describe('announcements', () => {
 test.describe('controls', () => {
   test('labels, ids and value text', async ({ page }) => {
     await page.goto(APP_URL);
-    await page.getByLabel('Player One', { exact: true }).selectOption('AI');
+    await setPlayerType(page, 'Player One', 'AI');
     const ids = await page.locator('[id]').evaluateAll((els) => els.map((el) => el.id));
     expect(new Set(ids).size).toBe(ids.length);
     const p1Slider = page.getByRole('slider', { name: 'Player One Difficulty' });
@@ -174,8 +180,11 @@ test.describe('controls', () => {
     await p2Slider.focus();
     await page.keyboard.press('End');
     await expect(p2Slider).toHaveAttribute('aria-valuetext', 'Level 5 of 5 (hardest)');
-    await expect(page.getByRole('combobox', { name: 'Player One' })).toHaveValue('AI');
-    await expect(page.getByRole('combobox', { name: 'Player Two' })).toHaveValue('AI');
+    for (const player of ['Player One', 'Player Two']) {
+      const group = page.getByRole('radiogroup', { name: player, exact: true });
+      await expect(group.getByRole('radio', { name: 'AI' })).toBeChecked();
+      await expect(group.getByRole('radio', { name: 'Human' })).not.toBeChecked();
+    }
   });
 
   test('the colour picker opens from the tile, works by keyboard and returns focus', async ({ page }) => {
@@ -205,10 +214,11 @@ test.describe('controls', () => {
 });
 
 test.describe('axe', () => {
+  for (const theme of ['classic', 'minimal', 'arcade'] as const)
   for (const scheme of ['light', 'dark'] as const) {
-    test(`no serious or critical violations (${scheme})`, async ({ page }) => {
+    test(`no serious or critical violations (${theme}, ${scheme})`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
-      await page.goto(APP_URL);
+      await page.goto(`${APP_URL}?theme=${theme}`);
       const scan = async (state: string) => {
         const results = await new AxeBuilder({ page }).analyze();
         const bad = results.violations
@@ -231,7 +241,7 @@ test.describe('axe', () => {
       await page.keyboard.press('Escape');
 
       await app(page).restart.click();
-      await page.getByLabel('Player One', { exact: true }).selectOption('AI');
+      await setPlayerType(page, 'Player One', 'AI');
       await scan('both players AI');
     });
   }
