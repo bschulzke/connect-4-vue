@@ -51,10 +51,50 @@ for (const theme of THEMES) {
   }
 }
 
+// iPhone Safari's toolbars can't be emulated here: there, 100vh is taller than
+// the visible screen and iOS 26 can add phantom space. These pin the pieces of
+// the fix instead.
+test('the app is the measured screen height, with no 100vh minimum', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto(APP_URL);
+  const sizes = await page.evaluate(() => {
+    const el = document.querySelector<HTMLElement>('.app')!;
+    return {
+      app: el.getBoundingClientRect().height,
+      screen: document.documentElement.clientHeight,
+      minHeight: getComputedStyle(el).minHeight,
+      fits: document.documentElement.classList.contains('compact-fits'),
+    };
+  });
+  expect(sizes).toEqual({ app: 664, screen: 664, minHeight: '0px', fits: true });
+});
+
+test('when it fits, the page cannot scroll, even if something adds height below the app', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto(APP_URL);
+  const scrolled = await page.evaluate(() => {
+    const extra = document.createElement('div');
+    extra.style.height = '600px';
+    document.body.append(extra);
+    window.scrollTo(0, 500);
+    document.documentElement.scrollTop = 500;
+    return { windowY: window.scrollY, rootY: document.documentElement.scrollTop };
+  });
+  expect(scrolled).toEqual({ windowY: 0, rootY: 0 });
+  await expect(app(page).restart).toBeInViewport();
+});
+
+test('wide screens never lock scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto(APP_URL);
+  expect(await page.evaluate(() => document.documentElement.classList.contains('compact-fits'))).toBe(false);
+});
+
 test('a window too small for the board scrolls rather than cutting anything off', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 400 });
   await page.goto(APP_URL);
   const { restart } = app(page);
+  expect(await page.evaluate(() => document.documentElement.classList.contains('compact-fits'))).toBe(false);
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(400);
   await restart.scrollIntoViewIfNeeded();
   await expect(restart).toBeInViewport();
