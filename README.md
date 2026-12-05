@@ -28,3 +28,6 @@ git commit
 https://bschulzke.github.io/connect-4-vue/
 git subtree push --prefix dist origin dist
 ```
+
+### GitHub Pages link
+https://bschulzke.github.io/connect-4-vue/
