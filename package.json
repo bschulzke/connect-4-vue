@@ -14,8 +14,8 @@
     "typecheck": "vue-tsc -b",
     "test": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test \"tests/**/*.test.mjs\"",
     "test:characterization": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test \"tests/characterization/*.test.mjs\"",
-    "e2e": "npm run build && playwright test",
-    "e2e:screenshots": "npm run build && playwright test tests/e2e/screenshots.spec.ts --project chromium"
+    "e2e": "npm run build && playwright test --project chromium --project firefox",
+    "e2e:screenshots": "npm run build && playwright test --project screenshots"
   },
   "dependencies": {
     "@fortawesome/fontawesome-svg-core": "^6.4.2",
