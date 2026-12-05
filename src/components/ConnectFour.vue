@@ -1,5 +1,5 @@
 <template>
-  <div :class="['app', `theme-${theme}`, { compact }]" :data-theme="theme" :style="{ '--p1': playerOneColor, '--p2': playerTwoColor }">
+  <div ref="appEl" :class="['app', `theme-${theme}`, { compact }]" :data-theme="theme" :style="{ '--p1': playerOneColor, '--p2': playerTwoColor }">
     <h1 class="app-title"><span class="title-mark" aria-hidden="true"><span class="piece-1"></span><span class="piece-2"></span></span>Connect Four</h1>
 
     <template v-if="!compact">
@@ -133,7 +133,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, reactive, ref, toRaw, useTemplateRef, watch, watchEffect } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, toRaw, useTemplateRef, watch, watchEffect } from 'vue';
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 import ColorPicker from './ColorPicker.vue';
 import PlayerPanel, { type PlayerOption } from './PlayerPanel.vue';
@@ -575,6 +575,44 @@ function onCompactChange(event: MediaQueryListEvent) {
 }
 compactQuery.addEventListener('change', onCompactChange);
 onBeforeUnmount(() => compactQuery.removeEventListener('change', onCompactChange));
+
+// Fitting the compact layout to the screen. CSS viewport units can't be trusted
+// for this on iPhone Safari: 100vh is the height with the toolbars hidden, and
+// iOS 26's floating toolbar changed how 100dvh behaves. So the app's height is
+// the measured layout viewport (--app-height), and when everything fits, the
+// page itself can't scroll (html.compact-fits), so no extra space is reachable.
+const appEl = useTemplateRef<HTMLElement>('appEl');
+
+function updateFits() {
+  const root = document.documentElement;
+  const el = appEl.value;
+  const fits = compact.value && !!el && el.scrollHeight <= root.clientHeight + 1;
+  root.classList.toggle('compact-fits', fits);
+}
+
+function measureViewport() {
+  const root = document.documentElement;
+  root.style.setProperty('--app-height', `${root.clientHeight}px`);
+  nextTick(updateFits);
+}
+
+let appResize: ResizeObserver | null = null;
+onMounted(() => {
+  measureViewport();
+  window.addEventListener('resize', measureViewport);
+  window.visualViewport?.addEventListener('resize', measureViewport);
+  if (appEl.value && 'ResizeObserver' in window) {
+    appResize = new ResizeObserver(updateFits);
+    appResize.observe(appEl.value);
+  }
+});
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', measureViewport);
+  window.visualViewport?.removeEventListener('resize', measureViewport);
+  appResize?.disconnect();
+  document.documentElement.classList.remove('compact-fits');
+});
+watch(compact, () => nextTick(updateFits));
 
 const settingsOpen = ref(false);
 let settingsOpener: HTMLElement | null = null;
