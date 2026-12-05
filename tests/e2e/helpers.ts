@@ -35,9 +35,14 @@ export function app(scope: Page | Frame) {
     announcer: scope.getByTestId('announcer'),
     victory: scope.locator('.victory-text'),
     hint: scope.getByRole('button', { name: 'Hint' }),
-    restart: scope.locator('.options .button'),
+    restart: scope.getByRole('button', { name: /^(Start|Restart)$/ }),
     github: scope.getByRole('link', { name: /GitHub/ }),
   };
+}
+
+/** Sets a player to Human or AI with their two-way switch (radio buttons). */
+export async function setPlayerType(scope: Page | Frame, player: 'Player One' | 'Player Two', type: 'Human' | 'AI') {
+  await scope.getByRole('radiogroup', { name: player, exact: true }).getByRole('radio', { name: type, exact: true }).check();
 }
 
 /** Presses Tab until the board has focus, so the test only uses the keyboard. */
