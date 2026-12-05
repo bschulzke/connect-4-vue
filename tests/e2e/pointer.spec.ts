@@ -49,10 +49,18 @@ test.describe('mouse', () => {
   test("no preview while it's the AI's turn", async ({ page }) => {
     await page.goto(APP_URL);
     const { columns, board, p2 } = app(page);
+    // The hardest level, so the AI's turn lasts long enough to look at.
+    await page.getByRole('slider', { name: 'Player Two Difficulty' }).fill('5');
     await columns.nth(3).click();
     await expect(board).toHaveAttribute('aria-disabled', 'true');
     await columns.nth(1).hover();
-    await expectNoPreview(page);
+    // One snapshot, taken while it is still the AI's turn.
+    const during = await page.evaluate(() => ({
+      aiTurn: document.querySelector('[role=listbox]')?.getAttribute('aria-disabled'),
+      ring: document.querySelectorAll('.column.selected').length,
+      disc: document.querySelectorAll('.selected-marker').length,
+    }));
+    expect(during).toEqual({ aiTurn: 'true', ring: 0, disc: 0 });
     // When the turn comes back, the column under the mouse is previewed again.
     await expect(p2).toHaveCount(1, { timeout: AI_TIMEOUT });
     await waitForHumanTurnOrEnd(page);
