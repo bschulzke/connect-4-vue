@@ -10,7 +10,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { aiMove, aiSearchDepth, aiEvaluation, workerRequest, gameStatus } from './legacy-adapter.mjs';
+import { aiMove, aiSearchDepth, aiEvaluation, workerRequest, gameStatus } from './adapter.mjs';
 import { board, emptyBoard } from './boards.mjs';
 import { goldenPositions } from './golden-positions.mjs';
 

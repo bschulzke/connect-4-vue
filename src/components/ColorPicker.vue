@@ -11,19 +11,16 @@
     </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 
-import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
+defineProps<{
+  colorOptions: string[];
+  playerColor: string;
+}>();
 
-export default {
-  name: 'ColorPicker',
-  components: {
-    FontAwesomeIcon
-  },
-  props: {
-        colorOptions: Array,
-        playerColor: String
-    }
-}
-
+defineEmits<{
+  close: [];
+  color: [color: string];
+}>();
 </script>

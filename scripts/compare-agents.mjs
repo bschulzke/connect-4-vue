@@ -1,7 +1,17 @@
-// Plays two versions of the AI (two copies of agent.js) against each other.
+// Plays two versions of the AI against each other. Each version is either a
+// TypeScript module exporting AlphaBetaPlayer (src/ai/alphaBeta.ts) or a
+// 2023-style agent.js script defining it as a global.
 //
-//   git show master:public/agent.js > /tmp/agent-master.js
-//   node scripts/compare-agents.mjs public/agent.js /tmp/agent-master.js --depths 2,3,4
+//   node scripts/compare-agents.mjs src/ai/alphaBeta.ts /path/to/other/alphaBeta.ts --depths 2,3,4
+//
+// To compare with the AI from before the Vite migration:
+//
+//   git show 04a0a7c:public/agent.js > /tmp/agent-2023.js
+//   node scripts/compare-agents.mjs src/ai/alphaBeta.ts /tmp/agent-2023.js
+//
+// A copy of a .ts module must sit where its relative imports resolve (for
+// example in a git worktree). On Node versions before 22.18, add
+// --experimental-strip-types before the script path.
 //
 // Every game starts from one of the 49 two-move openings (each player's first
 // move in each column), and each opening is played twice so both agents get
@@ -13,11 +23,21 @@ import { readFileSync } from 'node:fs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
 import vm from 'node:vm';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const COLS = 7;
 const ROWS = 6;
 
-function loadAgentClass(path) {
+async function loadAgentClass(path) {
+  if (path.endsWith('.ts')) {
+    const { AlphaBetaPlayer } = await import(pathToFileURL(resolve(path)).href);
+    return class extends AlphaBetaPlayer {
+      constructor(player, other, depth) {
+        super(player, other, depth, () => 0);
+      }
+    };
+  }
   const context = vm.createContext({ console: { log() {} }, postMessage() {}, setTimeout: (fn) => fn() });
   vm.runInContext(readFileSync(path, 'utf8'), context, { filename: path });
   vm.runInContext('Math.random = () => 0', context);
@@ -78,7 +98,7 @@ if (isMainThread) {
   const depthsArg = args[args.indexOf('--depths') + 1];
   const depths = args.includes('--depths') ? depthsArg.split(',').map(Number) : [2, 3, 4];
   if (!pathA || !pathB) {
-    console.error('usage: node scripts/compare-agents.mjs <agentA.js> <agentB.js> [--depths 2,3,4]');
+    console.error('usage: node scripts/compare-agents.mjs <agentA.ts|.js> <agentB.ts|.js> [--depths 2,3,4]');
     process.exit(2);
   }
 
@@ -121,8 +141,8 @@ if (isMainThread) {
   }
   console.log(`\n${results.length} games in ${((Date.now() - started) / 1000).toFixed(0)} s`);
 } else {
-  const A = loadAgentClass(workerData.pathA);
-  const B = loadAgentClass(workerData.pathB);
+  const A = await loadAgentClass(workerData.pathA);
+  const B = await loadAgentClass(workerData.pathB);
   parentPort.on('message', ({ depth, opening, aIsP1 }) => {
     const w = aIsP1 ? playGame(A, B, depth, opening) : playGame(B, A, depth, opening);
     const aNumber = aIsP1 ? 1 : 2;

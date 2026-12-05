@@ -4,7 +4,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { gameStatus, workerIsWinningState, landingRow, isValidMove } from './legacy-adapter.mjs';
+import { gameStatus, workerIsWinningState, landingRow, isValidMove } from './adapter.mjs';
 import {
   board,
   emptyBoard,
