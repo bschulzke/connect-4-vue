@@ -1,21 +1,21 @@
 <template>
-  <div :style="{ 
-    '--p1': playerOneColor, 
-    '--p2': playerTwoColor, 
+  <div :style="{
+    '--p1': playerOneColor,
+    '--p2': playerTwoColor,
     '--border': border,
-    '--green': green, 
-    '--green-hover': greenHover, 
+    '--green': green,
+    '--green-hover': greenHover,
     '--white': white,
     '--overlay': overlay,
     '--grey': grey,
-    '--text-color': textColor 
+    '--text-color': textColor
   }">
   <font-awesome-icon :disabled="!humanTurn" role="button" @click="getHint" icon="fa-solid fa-lightbulb" />
   <a href="https://github.com/bschulzke/connect-4-vue" target="_blank"><font-awesome-icon icon="fa-brands fa-github" /></a>
     <div @click="playerOneColorPicker = false; playerTwoColorPicker = false;" v-if="playerOneColorPicker || playerTwoColorPicker" class="overlay">
-      <ColorPicker v-if="playerOneColorPicker" :colorOptions="p1ColorOptions" :playerColor="playerOneColor" 
+      <ColorPicker v-if="playerOneColorPicker" :colorOptions="p1ColorOptions" :playerColor="playerOneColor"
         @color="(color) => playerOneColor = color" @close="playerOneColorPicker = false"/>
-      <ColorPicker v-if="playerTwoColorPicker" :colorOptions="p2ColorOptions" :playerColor="playerTwoColor" 
+      <ColorPicker v-if="playerTwoColorPicker" :colorOptions="p2ColorOptions" :playerColor="playerTwoColor"
         @color="(color) => playerTwoColor = color" @close="playerTwoColorPicker = false"/>
     </div>
     <div class="options">
@@ -23,7 +23,7 @@
       <PlayerSelector :optionsDisabled="optionsDisabled" v-model="playerOneOption"/>
       <DifficultySlider v-if="playerOneOption === 'AI'" :optionsDisabled="optionsDisabled" v-model="playerOneLevel"/>
     </div>
-    <button :disabled="buttonDisabled" class="button" role="button" @click="startOrRestart">{{buttonText}}</button>
+    <button :disabled="buttonDisabled" class="button" role="button" @click="startOrRestart">{{ buttonText }}</button>
     <div class="player-selection">
       <PlayerSelector :optionsDisabled="optionsDisabled" v-model="playerTwoOption"/>
       <DifficultySlider v-if="playerTwoOption === 'AI'" :optionsDisabled="optionsDisabled" v-model="playerTwoLevel"/>
@@ -34,18 +34,18 @@
   </div>
   <div class="victory-text">{{ victoryText }}</div>
   <div class="connect-four">
-    <div 
-    @click="playerMove(colIndex)" 
-    v-for="col, colIndex in game" v-bind:key="colIndex" id="col-0" 
-    :class="['column', 
-    {'y': validateYellow && isValidMove(colIndex)}, 
-    {'r': validateRed && isValidMove(colIndex)},
-    {'hint': hint == colIndex}
+    <div
+    @click="playerMove(colIndex)"
+    v-for="(col, colIndex) in game" v-bind:key="colIndex" id="col-0"
+    :class="['column',
+    {'y': validateYellow && isValidMove(game, colIndex)},
+    {'r': validateRed && isValidMove(game, colIndex)},
+    {'hint': hint === colIndex}
     ]">
-      <div v-for="row, rowIndex in col" v-bind:key="rowIndex" 
+      <div v-for="(_cell, rowIndex) in col" v-bind:key="rowIndex"
       :class="[
-        {p1: game[colIndex][rowIndex] == 1, p2: game[colIndex][rowIndex] == 2, faded: gameOver,
-          'green-border': mostRecent[0] == colIndex && mostRecent[1] == rowIndex},
+        {p1: game[colIndex][rowIndex] === 1, p2: game[colIndex][rowIndex] === 2, faded: gameOver,
+          'green-border': mostRecent[0] === colIndex && mostRecent[1] === rowIndex},
          'circle'
          ]"/>
     </div>
@@ -53,332 +53,164 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, toRaw } from 'vue';
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
+import ColorPicker from './ColorPicker.vue';
+import PlayerSelector, { type PlayerOption } from './PlayerSelector.vue';
+import DifficultySlider from './DifficultySlider.vue';
+import {
+  type Board,
+  type Cell,
+  emptyBoard,
+  getRowForMove,
+  getValidMoves,
+  hasAnyPiece,
+  isValidMove,
+} from '../game/board.ts';
+import { gameStatus } from '../game/status.ts';
+import type { Level } from '../ai/alphaBeta.ts';
+import type { AgentReply, AgentRequest } from '../ai/chooseMove.ts';
 
-import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
-import  ColorPicker from './ColorPicker.vue'
-import PlayerSelector from './PlayerSelector.vue'
-import DifficultySlider from './DifficultySlider.vue'
+function createWorker(): Worker {
+  return new Worker(new URL('../ai/agent.worker.ts', import.meta.url), { type: 'module' });
+}
 
-let worker = new Worker("agent.js");
-import { toRaw } from "vue";
-export default {
-  name: 'ConnectFour',
-  components: {
-    FontAwesomeIcon,
-    ColorPicker,
-    PlayerSelector,
-    DifficultySlider
-  },
-  data() {
-    return {
-      game: [
-        [0,0,0,0,0,0],
-        [0,0,0,0,0,0],
-        [0,0,0,0,0,0],
-        [0,0,0,0,0,0],
-        [0,0,0,0,0,0],
-        [0,0,0,0,0,0],
-        [0,0,0,0,0,0]
-      ],
-      redPlayer: true,
-      mostRecent: [-1,-1],
-      playerOneOption: "Human",
-      playerTwoOption: "AI",
-      isLoading: false,
-      playerOneLevel: 1,
-      playerTwoLevel: 1,
-      playerOneColorPicker: false,
-      playerTwoColorPicker: false,
-      greenHover: '#50cc9f',
-      white: '#FFFFFF',
-      overlay: 'rgba(0, 0, 0, 0.5)',
-      grey: 'rgb(157, 157, 157)',
-      playerOneColor: 'rgb(255, 45, 45)',
-      playerTwoColor: 'rgb(255, 255, 121)',
-      colorOptions: ['rgb(255, 45, 45)', 'rgb(255, 255, 121)', '#E6E6FA', '#f88379', '#9FE2BF', '#89cff0'],
-      hint: null
+let worker = createWorker();
+onBeforeUnmount(() => worker.terminate());
+
+const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+
+const game = ref<Board>(emptyBoard());
+const redPlayer = ref(true);
+const mostRecent = ref<[number, number]>([-1, -1]);
+const playerOneOption = ref<PlayerOption>('Human');
+const playerTwoOption = ref<PlayerOption>('AI');
+const isLoading = ref(false);
+const playerOneLevel = ref<Level>(1);
+const playerTwoLevel = ref<Level>(1);
+const playerOneColorPicker = ref(false);
+const playerTwoColorPicker = ref(false);
+const greenHover = '#50cc9f';
+const white = '#FFFFFF';
+const overlay = 'rgba(0, 0, 0, 0.5)';
+const grey = 'rgb(157, 157, 157)';
+const playerOneColor = ref('rgb(255, 45, 45)');
+const playerTwoColor = ref('rgb(255, 255, 121)');
+const colorOptions = ['rgb(255, 45, 45)', 'rgb(255, 255, 121)', '#E6E6FA', '#f88379', '#9FE2BF', '#89cff0'];
+const hint = ref<AgentReply | null>(null);
+
+// --- derived state -----------------------------------------------------------
+
+const status = computed(() => gameStatus(game.value));
+const gameOver = computed(() => status.value.gameOver);
+const victoryText = computed(() => status.value.victoryText);
+const gameStarted = computed(() => hasAnyPiece(game.value));
+
+/** The player to move, or 0 once the game is over. */
+const player = computed<Cell>(() => {
+  if (gameOver.value) {
+    return 0;
+  }
+  return redPlayer.value ? 1 : 2;
+});
+const otherPlayer = computed<Cell>(() => (redPlayer.value ? 2 : 1));
+const playerDepth = computed(() => (redPlayer.value ? playerOneLevel.value : playerTwoLevel.value));
+
+const validateYellow = computed(() => player.value === 2 && playerTwoOption.value === 'Human');
+const validateRed = computed(() => player.value === 1 && playerOneOption.value === 'Human');
+const aiStarts = computed(() => playerOneOption.value !== 'Human');
+const buttonDisabled = computed(() => !gameStarted.value && !aiStarts.value);
+const buttonText = computed(() => (aiStarts.value && !gameStarted.value ? 'Start' : 'Restart'));
+const humanTurn = computed(() => {
+  if (!gameStarted.value) {
+    return true;
+  }
+  return redPlayer.value ? playerOneOption.value === 'Human' : playerTwoOption.value === 'Human';
+});
+const boardUnlocked = computed(() => !isLoading.value && humanTurn.value);
+const optionsDisabled = computed(() => gameStarted.value && !gameOver.value);
+
+const green = prefersDark ? 'rgb(56, 167, 126)' : '#5df0ba';
+const border = prefersDark ? '#FFFFFF' : 'rgb(157, 157, 157)';
+const textColor = prefersDark ? '#FFFFFF' : 'black';
+
+const p1ColorOptions = computed(() => colorOptions.filter((color) => color !== playerTwoColor.value));
+const p2ColorOptions = computed(() => colorOptions.filter((color) => color !== playerOneColor.value));
+
+// --- actions -------------------------------------------------------------------
+
+function request(level: Level): AgentRequest {
+  return [getValidMoves(game.value), toRaw(game.value), player.value, otherPlayer.value, level];
+}
+
+function makeMove(colIndex: AgentReply) {
+  if (colIndex !== undefined && !gameOver.value && isValidMove(game.value, colIndex)) {
+    placeTile(colIndex);
+    redPlayer.value = !redPlayer.value;
+    if (redPlayer.value && playerOneOption.value !== 'Human' && !gameOver.value) {
+      agentMove();
+    } else if (!redPlayer.value && playerTwoOption.value !== 'Human' && !gameOver.value) {
+      agentMove();
     }
-  },
-  methods: {
-    makeMove(colIndex) {
-      if (!this.gameOver && this.isValidMove(colIndex)) {
-        this.placeTile(colIndex);
-        this.redPlayer = !this.redPlayer;
-        if (this.redPlayer && this.playerOneOption != "Human" && !this.gameOver) {
-          this.agentMove();
-        } else if (!this.redPlayer && this.playerTwoOption != "Human" && !this.gameOver) {
-          this.agentMove();
-        }
-      } else {
-        this.restartWorker();
-      }
-      this.hint = null;
-    },
-    restartWorker() {
-      worker.terminate();
-      worker = new Worker("agent.js");
-      this.loading = false;
-    },
-    playerMove(colIndex) {
-      if (this.boardUnlocked) {
-        this.makeMove(colIndex)
-      }
-    },
-    getHint() {
-      let validMoves = this.getValidMoves();
-      console.log("this.player: " + this.player);
-      console.log("this.otherPlayer: " + this.otherPlayer);
-      let message = [validMoves, toRaw(this.game), this.player, this.otherPlayer, 5];
-      worker.postMessage(message);
-      this.isLoading = true;
-      worker.onmessage = (e) => {
-        this.hint = e.data;
-        this.isLoading = false;
-      }
-    },
-    resetGame() {
-      this.redPlayer = true;
-      this.mostRecent[0,1] = -1;
-      this.restartWorker();
-      this.game = [
-        [0,0,0,0,0,0],
-        [0,0,0,0,0,0],
-        [0,0,0,0,0,0],
-        [0,0,0,0,0,0],
-        [0,0,0,0,0,0],
-        [0,0,0,0,0,0],
-        [0,0,0,0,0,0]
-      ]
-    },
-    startOrRestart() {
-      if (this.playerOneOption == "Human" || this.gameStarted) {
-        this.resetGame();
-      } else {
-        this.agentMove();
-      }
-      this.hint = null;
-    },
-    getValidMoves() {
-      const validMoves = [];
-      for (let c = 0; c < 7; c++) {
-          if (this.board.some(row => row[c] === 0)) {
-              validMoves.push(c);
-          }
-      }
-      return validMoves;
-    },
-    agentMove() {
-      let validMoves = this.getValidMoves();
-      let message = [validMoves, toRaw(this.game), this.player, this.otherPlayer, this.playerDepth];
-      console.log("Starting up the worker...")
-      worker.postMessage(message);
-      this.isLoading = true;
-      worker.onmessage = (e) => {
-        console.log("Agent worker chose move: " + e.data);
-        this.makeMove(e.data);
-        this.isLoading = false;
-      }
-    },
-    placeTile(colIndex) {
-      if (this.game[colIndex][0] == 0) {
-        let rowIndex = this.getRowForMove(colIndex);
-        this.mostRecent[0] = colIndex;
-        this.mostRecent[1] = rowIndex;
-        this.game[colIndex][rowIndex] = this.player
-      }
-    },
-    isValidMove(colIndex) {
-      return this.game[colIndex].includes(0)
-    },
-    getRowForMove(colIndex) {
-      if (this.game[colIndex][5] == 0) {
-        return 5;
-      } else if (this.game[colIndex][4] == 0) {
-        return 4;
-      } else if (this.game[colIndex][3] == 0) {
-        return 3;
-      } else if (this.game[colIndex][2] == 0) {
-        return 2;
-      } else if (this.game[colIndex][1] == 0) {
-        return 1;
-      } else if (this.game[colIndex][0] == 0) {
-        return 0;
-      }
-    },
-    isWinningState(playerNum) {
-    const playerWinStr = `${playerNum}${playerNum}${playerNum}${playerNum}`;
+  } else {
+    restartWorker();
+  }
+  hint.value = null;
+}
 
-    function checkHorizontal(b) {
-        for (const row of b) {
-            if (row.join('').includes(playerWinStr)) {
-                return true;
-            }
-        }
-        return false;
-    }
-    function checkVertical(b) {
-        return checkHorizontal(b[0].map((_, i) => b.map(row => row[i])));
-    }
-    function checkDiagonal(b) {
-      for (let op of [null, (board) => [...board].map(row => row.reverse())]) {
-          let opBoard = op ? op([...b]) : [...b];
+function restartWorker() {
+  worker.terminate();
+  worker = createWorker();
+}
 
-          let rootDiag = opBoard.map((row, i) => row[i]).map(Number);
-          if (rootDiag.join('').includes(playerWinStr)) {
-              return true;
-          }
+function playerMove(colIndex: number) {
+  if (boardUnlocked.value) {
+    makeMove(colIndex);
+  }
+}
 
-          for (let i = 1; i <= b[0].length - 3; i++) {
-              for (let offset of [i, -i]) {
-                  let diag = opBoard.map((row, j) => row[j + offset]).map(Number);
-                  if (diag.join('').includes(playerWinStr)) {
-                      return true;
-                  }
-              }
-          }
-      }
+function getHint() {
+  worker.postMessage(request(5));
+  isLoading.value = true;
+  worker.onmessage = (e: MessageEvent<AgentReply>) => {
+    hint.value = e.data;
+    isLoading.value = false;
+  };
+}
 
-      return false;
-    }
-    return checkHorizontal(this.board) || checkVertical(this.board) || checkDiagonal(this.board);
-    },
-  },                    
-  computed: {
-    player() {
-      if (!this.gameOver) {
-        if (this.redPlayer) {
-        return 1;
-        } else {
-          return 2;
-        }
-      } else {
-        return 0;
-      }
-    },
-    otherPlayer() {
-      if (this.redPlayer) {
-      return 2;
-      } else {
-        return 1;
-      }
-    },
-    playerDepth() {
-      if (this.redPlayer) {
-        return this.playerOneLevel;
-      } else {
-        return this.playerTwoLevel;
-      }
-    },
-    otherPlayerDepth() {
-      if (this.redPlayer) {
-        return Number(this.playerTwoLevel);
-      } else {
-        return Number(this.playerOneLevel);
-      }
-    },
-    redWon() {
-      return this.isWinningState(1);
-    },
-    yellowWon() {
-      return this.isWinningState(2);
-    },
-    victoryText() {
-      if (this.redWon) {
-        return "Player One wins!";
-      } else if (this.yellowWon) {
-        return "Player Two wins!";
-      } else if (this.tied) {
-        return "Cat's game!";
-      } else {
-        return "";
-      }
-    },
-    gameStarted() {
-      for (let row of this.game) {
-        if (row.includes(1) || row.includes(2)) {
-          return true;
-        }
-      }
-      return false;
-    },
-    tied() {
-      for (let row of this.game) {
-        if (row.includes(0)) {
-          return false;
-        }
-      }
-      return true;
-    },
-    gameOver() {
-      return this.redWon || this.yellowWon || this.tied
-    },
-    board() {
-      return JSON.parse(JSON.stringify(this.game));
-    },
-    validateYellow() {
-      return this.player == 2 && this.playerTwoOption == "Human";
-    },
-    validateRed() {
-      return this.player == 1 && this.playerOneOption == "Human";
-    },
-    buttonDisabled() {
-      return !this.gameStarted && !this.aiStarts;
-    },
-    aiStarts() {
-      return this.playerOneOption != "Human";
-    },
-    buttonText() {
-      if (this.aiStarts && !this.gameStarted) {
-        return "Start";
-      } else {
-        return "Restart";
-      }
-    },
-    boardUnlocked() {
-      return !this.isLoading && this.humanTurn
-    },
-    humanTurn() {
-      if (!this.gameStarted) {
-        return true;
-      }
-      if (this.redPlayer) {
-        return this.playerOneOption == "Human";
-      } else {
-        return this.playerTwoOption == "Human"
-      }
-    },
-    optionsDisabled() {
-      return this.gameStarted && !this.gameOver
-    },
-    green() {
-      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-        return 'rgb(56, 167, 126)';
-      }
-      return '#5df0ba';
-    },
-    border() {
-      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-        return '#FFFFFF';
-      } else {
-        return 'rgb(157, 157, 157)';
-      }
-    },
-    textColor() {
-      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-        return '#FFFFFF';
-      } else {
-        return 'black';
-      }
-    },
-    p1ColorOptions() {
-      let options = JSON.parse(JSON.stringify(this.colorOptions));
-      return options.filter(color => color !== this.playerTwoColor);
-    },
-    p2ColorOptions() {
-      let options = JSON.parse(JSON.stringify(this.colorOptions));
-      return options.filter(color => color !== this.playerOneColor);
-    }
+function resetGame() {
+  redPlayer.value = true;
+  // Ported as-is: the 2023 code wrote `this.mostRecent[0,1] = -1`, which only resets index 1.
+  mostRecent.value[1] = -1;
+  restartWorker();
+  game.value = emptyBoard();
+}
+
+function startOrRestart() {
+  if (playerOneOption.value === 'Human' || gameStarted.value) {
+    resetGame();
+  } else {
+    agentMove();
+  }
+  hint.value = null;
+}
+
+function agentMove() {
+  worker.postMessage(request(playerDepth.value));
+  isLoading.value = true;
+  worker.onmessage = (e: MessageEvent<AgentReply>) => {
+    makeMove(e.data);
+    isLoading.value = false;
+  };
+}
+
+function placeTile(colIndex: number) {
+  const rowIndex = getRowForMove(game.value, colIndex);
+  if (rowIndex !== undefined) {
+    mostRecent.value[0] = colIndex;
+    mostRecent.value[1] = rowIndex;
+    game.value[colIndex][rowIndex] = player.value;
   }
 }
 </script>

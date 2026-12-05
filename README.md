@@ -1,33 +1,36 @@
 # Connect-4 in Vue
 
+Play Connect Four against a friend or an alpha-beta search AI. Built with Vue 3, TypeScript and Vite; the AI runs in a Web Worker.
+
 ## Project setup
+
+Needs Node 22 (see `.nvmrc`).
+
 ```
 npm install
 ```
 
-### Compiles and hot-reloads for development
+### Develop with hot reload
 ```
-npm run serve
+npm run dev
 ```
 
-### Compiles and minifies for production
+### Build for production and preview the build
 ```
 npm run build
+npm run preview
 ```
 
-### Deploy code to GitHub Pages site
+The production build is served from `/connect-4-vue/`, as on GitHub Pages; `npm run preview` uses the same base path.
+
+### Checks
 ```
-npm run build
-```
-```
-git add --all
-git commit
-```
+npm run lint
+npm run typecheck
+npm test
 ```
 
-https://bschulzke.github.io/connect-4-vue/
-git subtree push --prefix dist origin dist
-```
+`npm test` runs the unit tests and the characterization tests (`tests/characterization/`, see the README there). `npm run test:characterization` runs only the latter.
 
 ### GitHub Pages link
 https://bschulzke.github.io/connect-4-vue/
