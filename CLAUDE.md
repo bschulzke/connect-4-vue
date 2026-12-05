@@ -12,16 +12,16 @@ npm run lint
 npm run typecheck
 npm test          # unit + characterization tests (Node's test runner, about a minute)
 npm run build
-npm run e2e       # builds, then Playwright in Chromium and Firefox
+npm run e2e       # builds, then Playwright in Chromium, Firefox and WebKit
 ```
 
-`npm run e2e` needs browsers once: `npx playwright install chromium firefox`. If they can't be installed (e.g. no network), say so and rely on the `e2e` job in CI (`.github/workflows/ci.yml`), which runs on every pull request. Don't claim e2e passed without seeing it pass.
+`npm run e2e` needs browsers once: `npx playwright install chromium firefox webkit`. If they can't be installed (e.g. no network), say so and rely on the `e2e` job in CI (`.github/workflows/ci.yml`), which runs on every pull request. Don't claim e2e passed without seeing it pass.
 
 ## Where things are
 
 - `src/game/`: board helpers and win/draw detection (`board.ts`, `status.ts`).
 - `src/ai/`: `alphaBeta.ts` (search, evaluation, difficulty levels), `chooseMove.ts` (handles a worker request: injectable `random`, the ~500 ms delay), `agent.worker.ts` (worker entry, imported with `?worker&inline`).
-- `src/components/ConnectFour.vue`: the game UI, keyboard play and screen-reader announcements. `PlayerPanel.vue`, `DifficultySlider.vue`, `ThemeSwitcher.vue` and `ColorPicker.vue` are its parts.
+- `src/components/ConnectFour.vue`: the game UI, keyboard, mouse and touch play, the compact (phone) layout and screen-reader announcements. `PlayerPanel.vue`, `DifficultySlider.vue`, `ThemeSwitcher.vue`, `ColorPicker.vue`, `ColorSwatches.vue` and `SettingsSheet.vue` are its parts.
 - `src/theme.ts`: the three themes (Classic, Minimalist, Arcade), their piece palettes and how the starting theme is chosen. `src/assets/css/styles.scss` holds each theme's custom properties, layout (grid areas) and piece markings.
 - `tests/characterization/`: tests that pin game and AI behaviour. Read its README before touching `src/game/` or `src/ai/`.
 - `tests/unit/`: AI tactics (takes wins, blocks losses at levels 1-5) and the worker protocol.
@@ -35,6 +35,7 @@ npm run e2e       # builds, then Playwright in Chromium and Firefox
 - **Randomness:** the AI takes a `random` function; tests pass constants (`0` = base depth, no skipped moves; `0.99` = last depth option, every move skipped at level 0). Keep that meaning.
 - **Embedding:** no network requests except the app's own files. The worker is bundled inline and started from a `blob:` URL as a classic worker so it runs in an iframe sandboxed with `allow-scripts` alone. Don't switch it back to `new Worker(new URL(...))` or a module worker. The e2e tests check this in both browsers.
 - **Accessibility:** keep keyboard play (arrows, Home/End, Enter/Space), the live-region announcements and the non-colour piece markings working in every theme. The e2e tests and the axe scan (each theme, light and dark) cover these.
-- **Themes:** a UI change must work in all three themes and at the layout widths the e2e tests check (390, 900, 1100 and 1280 px). Fonts are bundled from `@fontsource/*`; don't add fonts or assets from other hosts.
+- **Themes and layouts:** a UI change must work in all three themes, at the widths the e2e tests check (390, 900, 1100 and 1280 px), and in the compact layout (under 760 px wide or 500 px tall), which must fit one screen without scrolling at the phone sizes in `tests/e2e/compact.spec.ts`, portrait and landscape.
+- **Aiming:** the preview (ring and disc) shows for mouse hover, a touch being held, or keyboard use, never just because the board has focus. Board measurements are ratios of the cell size (`--gap-ratio` etc. in `styles.scss`), so the board can fit the height as well as the width. Fonts are bundled from `@fontsource/*`; don't add fonts or assets from other hosts.
 - **Screenshots** in `docs/screenshots/` change only through `npm run e2e:screenshots`, and only when the UI changes.
 - Work on a branch and open a pull request; `master` deploys automatically on merge (`.github/workflows/deploy.yml`).
