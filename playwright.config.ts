@@ -11,13 +11,17 @@ export default defineConfig({
   // Whole games against the AI, and Firefox's slower level-5 hints, need longer than 30 s.
   timeout: 120_000,
   forbidOnly: !!process.env.CI,
-  reporter: [['list']],
+  // In CI, also write an HTML report; the workflow uploads it when a test fails.
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : [['list']],
   use: {
     trace: 'retain-on-failure',
   },
+  // screenshots.spec.ts rewrites docs/screenshots/, so it has its own project
+  // (`npm run e2e:screenshots`) instead of running with the tests.
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: '**/screenshots.spec.ts' },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: '**/screenshots.spec.ts' },
+    { name: 'screenshots', use: { ...devices['Desktop Chrome'] }, testMatch: '**/screenshots.spec.ts' },
   ],
   webServer: {
     command: 'node tests/e2e/server.mjs',
