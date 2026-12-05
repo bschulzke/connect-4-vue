@@ -54,4 +54,4 @@ The opening move is pinned separately: column 3 at every search depth, and at le
 3. **Full board:** the worker replies `undefined`.
 4. **Level values are strings** from the slider (`"0"`–`"5"`), the number `1` initially, and the number `5` for hints. All are handled the same way.
 
-Not covered here: anything that needs a browser (rendering, clicks, the real `Worker`, Vue's reactivity and computed caching, colour pickers), and what the component sends when a hint is requested after the game is over (`player` is 0 then).
+Not covered here: anything that needs a browser (rendering, clicks, the real `Worker`, Vue's reactivity and computed caching, colour pickers). (In 2023 a hint could also be requested after the game was over, sending `player` 0; since the migration the component ignores hint requests then.)
