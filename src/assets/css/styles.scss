@@ -73,14 +73,15 @@ html[data-theme='arcade'] { background: #0D0F1E; color-scheme: dark; }
   --thumb: #1F4AA8;
   --board: #1F4AA8;
   --board-shadow: inset 0 -8px 0 rgba(0, 0, 0, 0.18), 0 10px 0 #163A87;
-  --board-radius: 4.6cqw;
-  --board-pad: 3.2cqw;
-  --cell-gap: 1.8cqw;
+  // Board measurements as fractions of a cell (see .app-board).
+  --gap-ratio: 0.152;
+  --pad-ratio: 0.27;
+  --radius-ratio: 0.39;
+  --markers-h: 52px;
   --hole: #E9EEF5;
-  --hole-shadow: inset 0 0.9cqw 0 rgba(20, 33, 61, 0.22);
+  --hole-shade: rgba(20, 33, 61, 0.22);
   --hole-border: 0;
-  --piece-shadow: inset 0 -0.9cqw 0 rgba(0, 0, 0, 0.22);
-  --col-hover: rgba(255, 255, 255, 0.12);
+  --piece-shade: rgba(0, 0, 0, 0.22);
   --selected-line: #FFFFFF;
   --hint-line: #FFD84D;
   --donut: #FFFFFF;
@@ -109,7 +110,7 @@ html[data-theme='arcade'] { background: #0D0F1E; color-scheme: dark; }
     --board: #2450B8;
     --board-shadow: inset 0 -8px 0 rgba(0, 0, 0, 0.25), 0 10px 0 #183A8A;
     --hole: #0F1626;
-    --hole-shadow: inset 0 0.9cqw 0 rgba(0, 0, 0, 0.45);
+    --hole-shade: rgba(0, 0, 0, 0.45);
     --line: #33405F;
   }
 }
@@ -146,14 +147,12 @@ html[data-theme='arcade'] { background: #0D0F1E; color-scheme: dark; }
   --thumb: var(--ink);
   --board: transparent;
   --board-shadow: none;
-  --board-radius: 0;
-  --board-pad: 1.4cqw;
-  --cell-gap: 2.3cqw;
+  --gap-ratio: 0.193;
+  --pad-ratio: 0.118;
+  --radius-ratio: 0;
+  --markers-h: 70px;
   --hole: #FFFFFF;
-  --hole-shadow: none;
   --hole-border: 1.5px solid #C9CDD3;
-  --piece-shadow: none;
-  --col-hover: rgba(21, 23, 28, 0.05);
   --selected-line: var(--ink);
   --hint-line: var(--ink);
   --donut: #FFFFFF;
@@ -168,7 +167,6 @@ html[data-theme='arcade'] { background: #0D0F1E; color-scheme: dark; }
     --track: #4A505A;
     --hole: #1C1F24;
     --hole-border: 1.5px solid #4A505A;
-    --col-hover: rgba(236, 237, 238, 0.06);
     --donut: #1C1F24;
     --line: #2C3036;
   }
@@ -204,14 +202,12 @@ html[data-theme='arcade'] { background: #0D0F1E; color-scheme: dark; }
   --thumb: #EEF0FF;
   --board: #1B1F3D;
   --board-shadow: 0 0 0 1px #2E3360, 0 20px 60px rgba(0, 0, 0, 0.5);
-  --board-radius: 4.2cqw;
-  --board-pad: 3cqw;
-  --cell-gap: 1.9cqw;
+  --gap-ratio: 0.161;
+  --pad-ratio: 0.254;
+  --radius-ratio: 0.356;
+  --markers-h: 52px;
   --hole: #0A0C18;
-  --hole-shadow: inset 0 0.6cqw 1.5cqw rgba(0, 0, 0, 0.6);
   --hole-border: 0;
-  --piece-shadow: none;
-  --col-hover: rgba(238, 240, 255, 0.05);
   --selected-line: #38E1FF;
   --hint-line: #C6FF4D;
   --donut: #0D0F1E;
@@ -259,7 +255,22 @@ html[data-theme='arcade'] { background: #0D0F1E; color-scheme: dark; }
   width: min(100%, 560px);
   // Cells, gaps and padding are sized against this box, so the board always fits.
   container-type: inline-size;
-  --cell: calc((100cqw - 2 * var(--board-pad) - 6 * var(--cell-gap)) / 7);
+  // Board width = cell x (7 + 6 gaps + 2 paddings); height adds the rows above and below.
+  --w-units: calc(7 + 6 * var(--gap-ratio) + 2 * var(--pad-ratio));
+  --h-units: calc(6.82 + 5 * var(--gap-ratio) + 2 * var(--pad-ratio));
+  --cell: calc(100cqw / var(--w-units));
+  --cell-gap: calc(var(--cell) * var(--gap-ratio));
+  --board-pad: calc(var(--cell) * var(--pad-ratio));
+  --board-radius: calc(var(--cell) * var(--radius-ratio));
+  --hole-shadow: none;
+  --piece-shadow: none;
+}
+.theme-classic .app-board {
+  --hole-shadow: inset 0 calc(var(--cell) * 0.076) 0 var(--hole-shade);
+  --piece-shadow: inset 0 calc(var(--cell) * -0.076) 0 var(--piece-shade);
+}
+.theme-arcade .app-board {
+  --hole-shadow: inset 0 calc(var(--cell) * 0.05) calc(var(--cell) * 0.127) rgba(0, 0, 0, 0.6);
 }
 
 .theme-minimal {
@@ -602,8 +613,15 @@ input[type='range'] {
 
 .connect-four {
   box-sizing: border-box;
-  width: 100%;
+  width: fit-content;
+  margin-inline: auto;
   display: flex;
+  // Touches that start on the board aim pieces; they don't scroll the page.
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
   justify-content: center;
   gap: var(--cell-gap);
   padding: var(--board-pad);
@@ -617,15 +635,13 @@ input[type='range'] {
   display: flex;
   flex-direction: column;
   gap: var(--cell-gap);
-  padding: 0.8cqw;
-  margin: -0.8cqw;
+  padding: calc(var(--cell) * 0.068);
+  margin: calc(var(--cell) * -0.068);
   border-radius: 999px;
 }
-@media (hover: hover) {
-  .column.playable:hover { background: var(--col-hover); cursor: pointer; }
-}
+.column.playable { cursor: pointer; }
 .column.hint { outline: 2px dashed var(--hint-line); outline-offset: -1px; }
-/* The keyboard's column, while the board has focus. */
+/* Where a piece would land: under the mouse or finger, or the keyboard's column. */
 .column.selected { box-shadow: 0 0 0 3px var(--selected-line); }
 
 .circle {
@@ -730,7 +746,7 @@ input[type='range'] {
 }
 .column-markers-top { height: calc(var(--cell) * 0.82); margin-bottom: 6px; }
 .column-markers-top .column-marker { justify-content: flex-end; }
-.column-markers-bottom { min-height: 30px; margin-top: 14px; }
+.column-markers-bottom { height: 30px; margin-top: 14px; }
 
 .selected-marker {
   display: block;
@@ -755,7 +771,7 @@ input[type='range'] {
 
 .column-number { display: none; }
 .theme-minimal {
-  .column-markers-bottom { border-top: 2px solid var(--ink); padding-top: 8px; margin-top: 12px; }
+  .column-markers-bottom { height: 40px; border-top: 2px solid var(--ink); padding-top: 8px; margin-top: 12px; }
   .column-number { display: block; font-family: var(--font-display); font-weight: 600; font-size: 14px; color: var(--muted); }
 }
 
@@ -879,6 +895,194 @@ input[type='range'] {
   line-height: 1;
   color: #1b1b1b;
   text-shadow: 0 0 2px white, 0 0 2px white, 0 0 2px white;
+}
+
+// ---------------------------------------------------------------------------
+// Compact layout: phones and short screens (the same breakpoint as `compact`
+// in ConnectFour.vue). Everything fits one screen; theme, players and colours
+// are in the settings sheet. The board takes whatever height is left, and the
+// page only scrolls when even a small board can't fit (large text, tiny embeds).
+// ---------------------------------------------------------------------------
+
+.app.compact {
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto minmax(240px, 1fr) auto;
+  grid-template-areas:
+    'title settings'
+    'chips chips'
+    'status status'
+    'board board'
+    'actions actions';
+  gap: 10px;
+  align-content: stretch;
+
+  .app-title { font-size: 22px; }
+  .app-board {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    container-type: size;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    // As large as fits both the width and the height left for it.
+    --cell: min(calc(100cqw / var(--w-units)), calc((100cqh - var(--markers-h)) / var(--h-units)));
+  }
+  .app-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .status-detail { display: none; }
+  .turn-text { font-size: 15px; }
+  .victory-text { font-size: 22px; }
+}
+.app.compact.theme-minimal {
+  .app-title { font-size: 24px; }
+  .app-status { padding-top: 8px; }
+  .turn-text { font-size: 22px; }
+}
+.app.compact.theme-arcade {
+  .app-title { font-size: 18px; }
+  .turn-text { font-size: 19px; }
+}
+
+// Phone turned sideways (or any short window): the board on the left, sized to the height.
+@media (max-height: 499px) and (orientation: landscape) {
+  .app.compact {
+    padding-block: 8px calc(8px + env(safe-area-inset-bottom));
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto 1fr auto;
+    grid-template-areas:
+      'board title settings'
+      'board chips chips'
+      'board status status'
+      'board . .'
+      'board actions actions';
+    column-gap: 20px;
+    .app-status { align-items: flex-start; text-align: left; }
+    // As wide as the height allows, leaving the right-hand column at least 260 px.
+    .app-board {
+      width: min(calc((100dvh - 16px - var(--markers-h)) * var(--w-units) / var(--h-units)), calc(100vw - 32px - 20px - 260px));
+    }
+  }
+}
+
+.app-settings { grid-area: settings; align-self: center; }
+.app-chips { grid-area: chips; }
+
+.settings-button {
+  min-height: 40px;
+  padding: 0 14px;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 800;
+  background: var(--secondary-bg);
+  color: var(--secondary-text);
+  border: 2px solid var(--secondary-border);
+  box-shadow: none;
+}
+.theme-minimal .settings-button { border-width: 1.5px; font-weight: 600; }
+.theme-arcade .settings-button { font-family: var(--font-display); font-size: 13px; letter-spacing: 0.1em; }
+
+.player-chips { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.player-chip {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  &.active { box-shadow: var(--panel-active); }
+}
+.theme-classic .player-chip.active { box-shadow: 0 0 0 2.5px var(--text); }
+.theme-minimal .player-chip { border: 1px solid var(--line); border-radius: 8px; }
+.theme-minimal .player-chip.active { border: 1.5px solid var(--ink); }
+.theme-arcade .player-chip { border-radius: 12px; }
+.theme-arcade .player-chip-1.active { box-shadow: 0 0 0 2px var(--p1), 0 0 16px color-mix(in srgb, var(--p1) 25%, transparent); }
+.theme-arcade .player-chip-2.active { box-shadow: 0 0 0 2px var(--p2), 0 0 16px color-mix(in srgb, var(--p2) 25%, transparent); }
+.chip-piece { position: relative; flex: none; width: 26px; height: 26px; border-radius: 50%; }
+.chip-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.chip-label, .chip-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip-label { font-weight: 800; font-size: 14px; }
+.chip-sub { font-weight: 700; font-size: 12px; color: var(--muted); }
+.player-chip.active .chip-sub { color: var(--link); }
+.theme-arcade .player-chip-1.active .chip-sub { color: var(--p1); }
+.theme-arcade .player-chip-2.active .chip-sub { color: var(--p2); }
+
+// Settings sheet
+.sheet-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.5);
+}
+.settings-sheet {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 10px 20px calc(18px + env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0;
+  background: var(--dialog);
+  color: var(--text);
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.3);
+  &:focus { outline: none; }
+  &:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+}
+.theme-minimal .settings-sheet { border-radius: 16px 16px 0 0; }
+.theme-arcade .settings-sheet { box-shadow: 0 -1px 0 var(--line), 0 -10px 40px rgba(0, 0, 0, 0.5); }
+.sheet-handle { align-self: center; width: 40px; height: 4px; border-radius: 999px; background: var(--line); }
+.sheet-header { display: flex; align-items: center; justify-content: space-between; margin-top: -6px; }
+.sheet-header .close-button { position: static; margin-right: -10px; }
+.sheet-title { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 22px; }
+.theme-arcade .sheet-title { letter-spacing: 0.12em; text-transform: uppercase; font-size: 20px; }
+.sheet-section { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
+.sheet-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.sheet-label { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.theme-arcade .sheet-label { font-family: var(--font-display); font-weight: 600; letter-spacing: 0.12em; }
+.sheet-note { margin: 0; font-size: 12px; color: var(--muted); }
+.settings-sheet .theme-switcher { align-self: stretch; width: auto; }
+.settings-sheet .player-panel {
+  padding: 4px 0 12px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.settings-sheet .player-panel + .player-panel { border-top: 1px solid var(--line); padding-top: 12px; }
+.sheet-source { align-self: flex-start; border-top: 1px solid var(--line); padding-top: 4px; width: 100%; }
+
+.swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+.swatch {
+  appearance: none;
+  position: relative;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  &[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--dialog), 0 0 0 6px var(--focus); }
+  .selected-mark { font-size: 1.2rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

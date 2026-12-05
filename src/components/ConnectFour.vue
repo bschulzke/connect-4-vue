@@ -1,14 +1,31 @@
 <template>
-  <div :class="['app', `theme-${theme}`]" :data-theme="theme" :style="{ '--p1': playerOneColor, '--p2': playerTwoColor }">
+  <div :class="['app', `theme-${theme}`, { compact }]" :data-theme="theme" :style="{ '--p1': playerOneColor, '--p2': playerTwoColor }">
     <h1 class="app-title"><span class="title-mark" aria-hidden="true"><span class="piece-1"></span><span class="piece-2"></span></span>Connect Four</h1>
-    <ThemeSwitcher v-model="theme" class="app-theme"/>
 
-    <PlayerPanel class="app-p1" :player="1" v-model:type="playerOneOption" v-model:level="playerOneLevel"
-      :optionsDisabled="optionsDisabled" :active="player === 1" :thinking="thinking && player === 1"
-      @pickColor="(el) => openColorPicker(1, el)"/>
-    <PlayerPanel class="app-p2" :player="2" v-model:type="playerTwoOption" v-model:level="playerTwoLevel"
-      :optionsDisabled="optionsDisabled" :active="player === 2" :thinking="thinking && player === 2"
-      @pickColor="(el) => openColorPicker(2, el)"/>
+    <template v-if="!compact">
+      <ThemeSwitcher v-model="theme" class="app-theme"/>
+      <PlayerPanel class="app-p1" :player="1" v-model:type="playerOneOption" v-model:level="playerOneLevel"
+        :optionsDisabled="optionsDisabled" :active="player === 1" :thinking="thinking && player === 1"
+        @pickColor="(el) => openColorPicker(1, el)"/>
+      <PlayerPanel class="app-p2" :player="2" v-model:type="playerTwoOption" v-model:level="playerTwoLevel"
+        :optionsDisabled="optionsDisabled" :active="player === 2" :thinking="thinking && player === 2"
+        @pickColor="(el) => openColorPicker(2, el)"/>
+    </template>
+    <template v-else>
+      <button type="button" class="button settings-button app-settings" aria-haspopup="dialog"
+        @click="openSettings($event.currentTarget as HTMLElement)">
+        <font-awesome-icon icon="fa-solid fa-sliders"/><span>Settings</span>
+      </button>
+      <div class="player-chips app-chips">
+        <button v-for="chip in chips" :key="chip.player" type="button" aria-haspopup="dialog"
+          :class="['player-chip', `player-chip-${chip.player}`, { active: chip.active }]"
+          @click="openSettings($event.currentTarget as HTMLElement)">
+          <span :class="['chip-piece', `piece-${chip.player}`]" aria-hidden="true"></span>
+          <!-- Its name is its visible text, joined up for screen readers: "You, To move. Open settings". -->
+          <span class="chip-text"><span class="chip-label">{{ chip.label }}</span><span class="visually-hidden">, </span><span class="chip-sub">{{ chip.sub }}</span><span class="visually-hidden">. Open settings</span></span>
+        </button>
+      </div>
+    </template>
 
     <div class="app-status">
       <p v-if="!gameOver" :class="['turn-text', `turn-${player}`, { thinking }]">{{ turnText }}</p>
@@ -19,10 +36,11 @@
     <div class="app-board">
       <div class="column-markers column-markers-top" aria-hidden="true">
         <div v-for="(_col, colIndex) in game" :key="colIndex" class="column-marker">
-          <span v-if="boardFocused && selectedCol === colIndex" :class="['selected-marker', `piece-${player || 1}`]"></span>
+          <span v-if="previewCol === colIndex" :class="['selected-marker', `piece-${player || 1}`]"></span>
         </div>
       </div>
       <div
+        ref="boardEl"
         class="connect-four"
         role="listbox"
         tabindex="0"
@@ -32,11 +50,16 @@
         :aria-activedescendant="`board-col-${selectedCol}`"
         :aria-disabled="!acceptsInput"
         @keydown="onBoardKeydown"
-        @focus="boardFocused = true"
-        @blur="boardFocused = false">
+        @focus="onBoardFocus"
+        @blur="boardFocused = false"
+        @click="onBoardClick"
+        @pointerdown="onPointerDown"
+        @pointermove="onPointerMove"
+        @pointerup="onPointerUp"
+        @pointercancel="onPointerCancel"
+        @pointerleave="onPointerLeave">
         <div
           v-for="(col, colIndex) in game" :key="colIndex"
-          @click="playerMove(colIndex)"
           :id="`board-col-${colIndex}`"
           role="option"
           :aria-selected="selectedCol === colIndex"
@@ -45,7 +68,7 @@
           :class="['column', {
             playable: acceptsInput && isValidMove(game, colIndex),
             hint: hint === colIndex,
-            selected: boardFocused && selectedCol === colIndex,
+            selected: previewCol === colIndex,
           }]">
           <div v-for="(_cell, rowIndex) in col" :key="rowIndex"
             :class="['circle', {
@@ -71,13 +94,34 @@
       </button>
     </div>
 
-    <a class="app-source github-link" href="https://github.com/bschulzke/connect-4-vue" target="_blank" rel="noopener noreferrer"
+    <a v-if="!compact" class="app-source github-link" href="https://github.com/bschulzke/connect-4-vue" target="_blank" rel="noopener noreferrer"
       aria-label="Source code on GitHub (opens in a new tab)"><font-awesome-icon icon="fa-brands fa-github"/><span aria-hidden="true">Source</span></a>
 
     <p id="board-instructions" class="visually-hidden">
       Left and Right arrows choose a column, Home and End jump to the first and last open column, Enter or Space drops a piece.
     </p>
     <div class="visually-hidden" role="status" aria-live="polite" aria-atomic="true" data-testid="announcer">{{ announcement }}</div>
+
+    <SettingsSheet v-if="compact && settingsOpen" @close="closeSettings">
+      <div class="sheet-section">
+        <h3 class="sheet-label">Theme</h3>
+        <ThemeSwitcher v-model="theme"/>
+      </div>
+      <div class="sheet-section">
+        <div class="sheet-row">
+          <h3 class="sheet-label">Players</h3>
+          <p v-if="optionsDisabled" class="sheet-note">Locked during a game · Restart to change</p>
+        </div>
+        <PlayerPanel :player="1" v-model:type="playerOneOption" v-model:level="playerOneLevel"
+          :optionsDisabled="optionsDisabled" :active="player === 1" :thinking="thinking && player === 1"
+          :colorOptions="p1ColorOptions" v-model:color="playerOneColor"/>
+        <PlayerPanel :player="2" v-model:type="playerTwoOption" v-model:level="playerTwoLevel"
+          :optionsDisabled="optionsDisabled" :active="player === 2" :thinking="thinking && player === 2"
+          :colorOptions="p2ColorOptions" v-model:color="playerTwoColor"/>
+      </div>
+      <a class="github-link sheet-source" href="https://github.com/bschulzke/connect-4-vue" target="_blank" rel="noopener noreferrer"
+        aria-label="Source code on GitHub (opens in a new tab)"><font-awesome-icon icon="fa-brands fa-github"/><span aria-hidden="true">Source on GitHub</span></a>
+    </SettingsSheet>
 
     <div @click="closeColorPicker" v-if="colorPicker" class="overlay">
       <ColorPicker v-if="colorPicker === 1" :player="1" :colorOptions="p1ColorOptions" :playerColor="playerOneColor"
@@ -89,11 +133,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, reactive, ref, toRaw, watch, watchEffect } from 'vue';
+import { computed, nextTick, onBeforeUnmount, reactive, ref, toRaw, useTemplateRef, watch, watchEffect } from 'vue';
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 import ColorPicker from './ColorPicker.vue';
 import PlayerPanel, { type PlayerOption } from './PlayerPanel.vue';
 import ThemeSwitcher from './ThemeSwitcher.vue';
+import SettingsSheet from './SettingsSheet.vue';
 import { PALETTES, THEMES, THEME_STORAGE_KEY, initialTheme, type Theme } from '../theme.ts';
 import {
   type Board,
@@ -344,6 +389,13 @@ function announce(message: string) {
 /** The column the keyboard points at. It skips full columns. */
 const selectedCol = ref(3);
 const boardFocused = ref(false);
+/** The board has focus from the keyboard (not from a tap or click), so its cursor shows. */
+const keyboardMode = ref(false);
+
+function onBoardFocus(event: FocusEvent) {
+  boardFocused.value = true;
+  keyboardMode.value = (event.target as HTMLElement).matches(':focus-visible');
+}
 
 /** The open column nearest to `col` (the first one to the right on a tie), or `col` if none is open. */
 function nearestOpenColumn(col: number): number {
@@ -380,6 +432,7 @@ function onBoardKeydown(event: KeyboardEvent) {
     return;
   }
   event.preventDefault();
+  keyboardMode.value = true;
   // Ignored while the AI is thinking or the game is over, like clicks.
   if (!acceptsInput.value) {
     return;
@@ -401,6 +454,160 @@ function onBoardKeydown(event: KeyboardEvent) {
       playerMove(selectedCol.value);
   }
 }
+
+// --- mouse and touch -------------------------------------------------------------
+//
+// Mouse: hovering shows where a piece would land; a click drops it.
+// Touch and pen: pressing aims, sliding left or right moves the aim, releasing
+// drops. Dragging well above or below the board cancels. A quick tap drops at
+// once. The board keeps touches that start on it (touch-action: none in CSS).
+
+const boardEl = useTemplateRef<HTMLElement>('boardEl');
+/** The column under the mouse or finger, if any. */
+const aimCol = ref<number | null>(null);
+/** The touch (or pen) currently aiming. */
+let aimingPointer: number | null = null;
+/** When a touch last ended, so the click that browsers send after it is ignored. */
+let touchEndedAt = -Infinity;
+
+/** Where the preview (ring and disc above the board) goes, if anywhere. */
+const previewCol = computed<number | null>(() => {
+  const aim = aimCol.value;
+  if (aim !== null) {
+    return acceptsInput.value && isValidMove(game.value, aim) ? aim : null;
+  }
+  return boardFocused.value && keyboardMode.value ? selectedCol.value : null;
+});
+
+function columnElements(): HTMLElement[] {
+  return Array.from(boardEl.value?.querySelectorAll<HTMLElement>('.column') ?? []);
+}
+
+/** The column nearest to `x`, so the edges and the gaps between columns still aim. */
+function columnAt(x: number): number | null {
+  let best: number | null = null;
+  let bestDistance = Infinity;
+  columnElements().forEach((el, index) => {
+    const rect = el.getBoundingClientRect();
+    const distance = Math.abs(x - (rect.left + rect.width / 2));
+    if (distance < bestDistance) {
+      best = index;
+      bestDistance = distance;
+    }
+  });
+  return best;
+}
+
+/** False once a finger has gone well above or below the board: the aim is cancelled. */
+function withinReach(y: number): boolean {
+  const rect = boardEl.value?.getBoundingClientRect();
+  if (!rect) return false;
+  const margin = (rect.height / 6) * 0.75;
+  return y >= rect.top - margin && y <= rect.bottom + margin;
+}
+
+function onPointerDown(event: PointerEvent) {
+  keyboardMode.value = false;
+  if (event.pointerType === 'mouse' || !event.isPrimary) return;
+  aimingPointer = event.pointerId;
+  try {
+    boardEl.value?.setPointerCapture(event.pointerId);
+  } catch {
+    // Without capture, moves off the board end the aim instead; still usable.
+  }
+  aimCol.value = columnAt(event.clientX);
+}
+
+function onPointerMove(event: PointerEvent) {
+  if (event.pointerType === 'mouse') {
+    aimCol.value = columnAt(event.clientX);
+  } else if (event.pointerId === aimingPointer) {
+    aimCol.value = withinReach(event.clientY) ? columnAt(event.clientX) : null;
+  }
+}
+
+function onPointerUp(event: PointerEvent) {
+  if (event.pointerId !== aimingPointer) return;
+  aimingPointer = null;
+  touchEndedAt = performance.now();
+  const col = aimCol.value;
+  aimCol.value = null;
+  if (col !== null && acceptsInput.value && isValidMove(game.value, col)) {
+    selectedCol.value = col;
+    playerMove(col);
+  }
+}
+
+function onPointerCancel(event: PointerEvent) {
+  if (event.pointerId !== aimingPointer) return;
+  aimingPointer = null;
+  touchEndedAt = performance.now();
+  aimCol.value = null;
+}
+
+function onPointerLeave(event: PointerEvent) {
+  if (event.pointerType === 'mouse') aimCol.value = null;
+}
+
+/** Mouse clicks, and screen readers' activation (which arrives as a click on a column). */
+function onBoardClick(event: MouseEvent) {
+  // A touch was already handled when it ended.
+  if (performance.now() - touchEndedAt < 700) return;
+  const target = (event.target as HTMLElement).closest<HTMLElement>('.column');
+  const fromTarget = target ? columnElements().indexOf(target) : -1;
+  // A real click in the board's padding goes to the nearest column, as the hover preview shows.
+  const col = fromTarget >= 0 ? fromTarget : event.detail > 0 ? columnAt(event.clientX) : null;
+  if (col === null) return;
+  if (isValidMove(game.value, col)) selectedCol.value = col;
+  playerMove(col);
+}
+
+// --- compact layout (phones, short screens) ---------------------------------------
+//
+// Everything fits one screen; the theme, players and colours move into a
+// settings sheet. Matches the CSS breakpoint in styles.scss.
+
+const compactQuery = window.matchMedia('(max-width: 759px), (max-height: 499px)');
+const compact = ref(compactQuery.matches);
+function onCompactChange(event: MediaQueryListEvent) {
+  compact.value = event.matches;
+  if (!event.matches) settingsOpen.value = false;
+}
+compactQuery.addEventListener('change', onCompactChange);
+onBeforeUnmount(() => compactQuery.removeEventListener('change', onCompactChange));
+
+const settingsOpen = ref(false);
+let settingsOpener: HTMLElement | null = null;
+
+function openSettings(opener: HTMLElement) {
+  settingsOpener = opener;
+  settingsOpen.value = true;
+}
+
+function closeSettings() {
+  settingsOpen.value = false;
+  const opener = settingsOpener;
+  settingsOpener = null;
+  nextTick(() => opener?.focus());
+}
+
+/** The two player buttons at the top of the compact layout. */
+const chips = computed(() => ([1, 2] as const).map((n) => {
+  const type = n === 1 ? playerOneOption.value : playerTwoOption.value;
+  const otherType = n === 1 ? playerTwoOption.value : playerOneOption.value;
+  const level = Number(n === 1 ? playerOneLevel.value : playerTwoLevel.value);
+  const active = player.value === n && !gameOver.value;
+  let label = playerName(n);
+  if (type === 'AI') label = `AI · Level ${level}`;
+  else if (otherType === 'AI') label = 'You';
+  let state = '';
+  if (active) state = thinking.value ? 'thinking…' : 'to move';
+  // Short enough to fit half a phone's width: "To move" on the active side, else
+  // the player's name (or "Human" when the name is already the label).
+  let sub = label === playerName(n) ? 'Human' : playerName(n);
+  if (state) sub = state[0].toUpperCase() + state.slice(1);
+  return { player: n, active, label, sub };
+}));
 
 /** What a screen reader says for a column: its pieces from the bottom up, then any marks. */
 function columnLabel(colIndex: number): string {
