@@ -1,0 +1,111 @@
+import { test, expect, type Frame, type Page } from '@playwright/test';
+import {
+  APP_URL,
+  app,
+  appFrame,
+  foreignRequests,
+  harnessUrl,
+  playKeyboardGame,
+  recordRequests,
+  waitForHumanTurnOrEnd,
+} from './helpers.ts';
+
+/** A move, the AI's reply and a hint, by mouse. */
+async function moveReplyHint(frame: Frame) {
+  const { columns, p1, p2, hint, announcer } = app(frame);
+  await columns.nth(2).click();
+  await expect(p1).toHaveCount(1);
+  await expect(p2).toHaveCount(1, { timeout: 10_000 });
+  await waitForHumanTurnOrEnd(frame);
+  await hint.click();
+  await expect(announcer).toHaveText(/^Hint: column [1-7]$/, { timeout: 10_000 });
+  await expect(frame.locator('.column.hint')).toHaveCount(1);
+}
+
+async function hasHorizontalOverflow(scope: Page | Frame): Promise<{ scrollWidth: number; clientWidth: number }> {
+  return scope.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+}
+
+test.describe('sandboxed iframe', () => {
+  test('works with sandbox="allow-scripts allow-same-origin"', async ({ page }) => {
+    const urls = recordRequests(page);
+    await page.setViewportSize({ width: 390, height: 600 });
+    await page.goto(harnessUrl({ sandbox: 'allow-scripts allow-same-origin' }));
+    const frame = await appFrame(page);
+    await moveReplyHint(frame);
+    expect(foreignRequests(urls)).toEqual([]);
+  });
+
+  test('a keyboard-only game works in the iframe', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 600 });
+    await page.goto(harnessUrl({ sandbox: 'allow-scripts allow-same-origin' }));
+    const frame = await appFrame(page);
+    const { board, announcer } = app(frame);
+    // Tab from the host page into the frame and on to the board.
+    for (let i = 0; i < 25 && !(await board.evaluate((el) => el === document.activeElement && document.hasFocus())); i++) {
+      await page.keyboard.press('Tab');
+    }
+    await expect(board).toBeFocused();
+    const result = await playKeyboardGame(page, frame);
+    await expect(announcer).toContainText(result);
+  });
+
+  test('the GitHub link needs allow-popups to open its tab', async ({ page, context }) => {
+    // Stand in for github.com so the test makes no outside requests.
+    await context.route('https://github.com/**', (route) => route.fulfill({ body: 'stub', contentType: 'text/plain' }));
+
+    await page.goto(harnessUrl({ sandbox: 'allow-scripts allow-same-origin', width: 1280, height: 720 }));
+    let frame = await appFrame(page);
+    let popups = 0;
+    context.on('page', () => popups++);
+    await app(frame).github.click();
+    await page.waitForTimeout(1000);
+    // Without allow-popups the click does nothing: no tab, and the frame stays put.
+    expect(popups).toBe(0);
+    expect(frame.url()).toContain('/connect-4-vue/');
+
+    await page.goto(harnessUrl({ sandbox: 'allow-scripts allow-same-origin allow-popups', width: 1280, height: 720 }));
+    frame = await appFrame(page);
+    const [popup] = await Promise.all([context.waitForEvent('page'), app(frame).github.click()]);
+    await popup.waitForLoadState();
+    expect(popup.url()).toBe('https://github.com/bschulzke/connect-4-vue');
+  });
+});
+
+test.describe('no horizontal scrolling', () => {
+  for (const [width, height] of [
+    [390, 844],
+    [390, 600],
+    [1280, 800],
+    [1280, 600],
+  ]) {
+    test(`full page at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(APP_URL);
+      await expect(app(page).board).toBeVisible();
+      const { scrollWidth, clientWidth } = await hasHorizontalOverflow(page);
+      expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+      // Both players' AI controls showing is the widest the options row gets.
+      await page.getByLabel('Player One', { exact: true }).selectOption('AI');
+      const after = await hasHorizontalOverflow(page);
+      expect(after.scrollWidth).toBeLessThanOrEqual(after.clientWidth);
+    });
+
+    test(`iframe at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(harnessUrl({ sandbox: 'allow-scripts allow-same-origin', width, height }));
+      const frame = await appFrame(page);
+      await expect(app(frame).board).toBeVisible();
+      await frame.getByLabel('Player One', { exact: true }).selectOption('AI');
+      const { scrollWidth, clientWidth } = await hasHorizontalOverflow(frame);
+      expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+      // The board itself fits in the frame's width.
+      const box = await app(frame).board.boundingBox();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+    });
+  }
+});

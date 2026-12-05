@@ -1,0 +1,89 @@
+import { expect, type Frame, type Locator, type Page } from '@playwright/test';
+
+// Ports match tests/e2e/server.mjs.
+export const APP_URL = 'http://localhost:4310/connect-4-vue/';
+export const APP_ORIGINS = ['http://localhost:4310', 'http://localhost:4312'];
+export const HARNESS_ORIGIN = 'http://localhost:4311';
+
+export function harnessUrl({ sandbox = 'none', cors = false, width = 390, height = 600 } = {}): string {
+  const query = new URLSearchParams({ sandbox, cors: cors ? '1' : '0', width: String(width), height: String(height) });
+  return `${HARNESS_ORIGIN}/harness.html?${query}`;
+}
+
+/** The app's frame on a harness page, once it has loaded. */
+export async function appFrame(page: Page): Promise<Frame> {
+  await expect.poll(() => page.frames().length).toBeGreaterThan(1);
+  const frame = page.frames().find((f) => f !== page.mainFrame());
+  if (!frame) throw new Error('no app frame');
+  await frame.waitForLoadState();
+  return frame;
+}
+
+/** Locators for the app, on its own page or inside the harness frame. */
+export function app(scope: Page | Frame) {
+  return {
+    board: scope.getByRole('listbox', { name: 'Board' }),
+    columns: scope.locator('.column'),
+    p1: scope.locator('.circle.p1'),
+    p2: scope.locator('.circle.p2'),
+    announcer: scope.getByTestId('announcer'),
+    victory: scope.locator('.victory-text'),
+    hint: scope.getByRole('button', { name: 'Hint' }),
+    restart: scope.locator('.options .button'),
+    github: scope.getByRole('link', { name: /GitHub/ }),
+  };
+}
+
+/** Presses Tab until the board has focus, so the test only uses the keyboard. */
+export async function tabToBoard(page: Page, board: Locator): Promise<number> {
+  for (let presses = 1; presses <= 25; presses++) {
+    await page.keyboard.press('Tab');
+    if (await board.evaluate((el) => el === document.activeElement)) {
+      return presses;
+    }
+  }
+  throw new Error('the board never got focus from Tab');
+}
+
+/** Waits until the board takes input again (AI done) or the game is over. Returns true if over. */
+export async function waitForHumanTurnOrEnd(scope: Page | Frame): Promise<boolean> {
+  const { board, victory } = app(scope);
+  await expect
+    .poll(async () => (await victory.textContent())?.trim() || (await board.getAttribute('aria-disabled')), {
+      timeout: 15_000,
+    })
+    .not.toBe('true');
+  return ((await victory.textContent()) ?? '').trim() !== '';
+}
+
+/**
+ * Plays a whole game against the AI with the keyboard only: Enter in the
+ * selected column, moving right now and then so the game varies.
+ * Returns the result text.
+ */
+export async function playKeyboardGame(page: Page, scope: Page | Frame): Promise<string> {
+  const { victory } = app(scope);
+  for (let turn = 0; turn < 22; turn++) {
+    if (await waitForHumanTurnOrEnd(scope)) break;
+    if (turn % 3 === 2) await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+  }
+  await expect(victory).toHaveText(/wins!|Cat's game!/, { timeout: 15_000 });
+  return ((await victory.textContent()) ?? '').trim();
+}
+
+/** Records every request the page (and its frames and workers) makes. */
+export function recordRequests(page: Page): string[] {
+  const urls: string[] = [];
+  page.on('request', (request) => urls.push(request.url()));
+  return urls;
+}
+
+/** Requests that went anywhere but the app's and the harness's own origins (data: and blob: are local). */
+export function foreignRequests(urls: string[]): string[] {
+  const allowed = new Set([...APP_ORIGINS, HARNESS_ORIGIN]);
+  return urls.filter((url) => {
+    if (url.startsWith('data:') || url.startsWith('blob:')) return false;
+    return !allowed.has(new URL(url).origin);
+  });
+}
