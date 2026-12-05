@@ -9,6 +9,7 @@ import {
   playKeyboardGame,
   recordRequests,
   setPlayerType,
+  setTheme,
   waitForHumanTurnOrEnd,
 } from './helpers.ts';
 
@@ -24,7 +25,7 @@ async function moveReplyHint(frame: Frame) {
   await expect(frame.locator('.column.hint')).toHaveCount(1);
 }
 
-const THEME_LABEL: Record<string, string> = { classic: 'Classic', minimal: 'Minimalist', arcade: 'Arcade' };
+const THEME_LABEL = { classic: 'Classic', minimal: 'Minimalist', arcade: 'Arcade' } as const;
 
 async function hasHorizontalOverflow(scope: Page | Frame): Promise<{ scrollWidth: number; clientWidth: number }> {
   return scope.evaluate(() => ({
@@ -106,7 +107,7 @@ test.describe('sandboxed iframe', () => {
 });
 
 test.describe('no horizontal scrolling', () => {
-  for (const theme of ['classic', 'minimal', 'arcade'])
+  for (const theme of ['classic', 'minimal', 'arcade'] as const)
   for (const [width, height] of [
     [390, 844],
     [390, 600],
@@ -133,7 +134,7 @@ test.describe('no horizontal scrolling', () => {
       await page.goto(harnessUrl({ sandbox: 'allow-scripts allow-same-origin', width, height }));
       const frame = await appFrame(page);
       await expect(app(frame).board).toBeVisible();
-      await frame.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: THEME_LABEL[theme] }).check();
+      await setTheme(frame, THEME_LABEL[theme]);
       await setPlayerType(frame, 'Player One', 'AI');
       const { scrollWidth, clientWidth } = await hasHorizontalOverflow(frame);
       expect(scrollWidth).toBeLessThanOrEqual(clientWidth);

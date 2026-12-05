@@ -40,9 +40,28 @@ export function app(scope: Page | Frame) {
   };
 }
 
+/**
+ * In the compact layout (phones, short screens) the theme, players and colours
+ * are in the settings sheet: opens it if it is there and not open yet.
+ */
+export async function openSettingsIfCompact(scope: Page | Frame) {
+  const button = scope.getByRole('button', { name: 'Settings', exact: true });
+  if ((await button.count()) === 0) return;
+  if (await scope.getByRole('dialog', { name: 'Settings' }).isVisible()) return;
+  await button.click();
+  await expect(scope.getByRole('dialog', { name: 'Settings' })).toBeVisible();
+}
+
 /** Sets a player to Human or AI with their two-way switch (radio buttons). */
 export async function setPlayerType(scope: Page | Frame, player: 'Player One' | 'Player Two', type: 'Human' | 'AI') {
+  await openSettingsIfCompact(scope);
   await scope.getByRole('radiogroup', { name: player, exact: true }).getByRole('radio', { name: type, exact: true }).check();
+}
+
+/** Chooses a theme with the Theme switcher. */
+export async function setTheme(scope: Page | Frame, label: 'Classic' | 'Minimalist' | 'Arcade') {
+  await openSettingsIfCompact(scope);
+  await scope.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: label, exact: true }).check();
 }
 
 /** Presses Tab until the board has focus, so the test only uses the keyboard. */

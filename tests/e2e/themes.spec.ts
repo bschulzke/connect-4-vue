@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { AI_TIMEOUT, APP_URL, app, appFrame, harnessUrl, waitForHumanTurnOrEnd } from './helpers.ts';
+import { AI_TIMEOUT, APP_URL, app, appFrame, harnessUrl, setTheme, waitForHumanTurnOrEnd } from './helpers.ts';
 
 const THEMES = [
   ['classic', 'Classic'],
@@ -116,6 +116,6 @@ test('themes switch in an iframe with no storage (sandbox="allow-scripts")', asy
   await page.goto(harnessUrl({ sandbox: 'allow-scripts', cors: true, width: 390, height: 600 }));
   const frame = await appFrame(page);
   await expect(app(frame).board).toBeVisible();
-  await frame.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Arcade' }).check();
+  await setTheme(frame, 'Arcade');
   expect(await frame.evaluate(() => document.documentElement.dataset.theme)).toBe('arcade');
 });

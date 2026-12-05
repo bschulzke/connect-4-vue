@@ -1,6 +1,6 @@
 # Checks every pull request, and master after each merge:
 #   checks: lint, type-check, unit + characterization tests, production build
-#   e2e:    Playwright tests in Chromium and Firefox (keyboard play,
+#   e2e:    Playwright tests in Chromium, Firefox and WebKit (keyboard play,
 #           announcements, axe-core scan, no requests to other hosts,
 #           sandboxed iframes)
 # Deployment is separate (deploy.yml).
@@ -47,7 +47,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium firefox
+      - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run e2e
       - uses: actions/upload-artifact@v7
         if: failure()

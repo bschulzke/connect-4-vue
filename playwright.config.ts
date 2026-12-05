@@ -21,6 +21,8 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: '**/screenshots.spec.ts' },
     { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: '**/screenshots.spec.ts' },
+    // Safari's engine: the closest to iPhone Safari that CI can run.
+    { name: 'webkit', use: { ...devices['Desktop Safari'] }, testIgnore: '**/screenshots.spec.ts' },
     { name: 'screenshots', use: { ...devices['Desktop Chrome'] }, testMatch: '**/screenshots.spec.ts' },
   ],
   webServer: {
