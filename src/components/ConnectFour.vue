@@ -197,7 +197,9 @@ function resetGame() {
 function startOrRestart() {
   if (playerOneOption.value === 'Human' || gameStarted.value) {
     resetGame();
-  } else {
+  } else if (!isLoading.value) {
+    // The AI's opening move may still be on its way; asking again would
+    // make it reply twice.
     agentMove();
   }
   hint.value = null;
