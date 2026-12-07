@@ -63,6 +63,18 @@ npm run e2e
 
 `CLAUDE.md` lists the same commands, and the rules for changing the game logic and the AI.
 
+### Measuring the AI
+Two scripts play the AI against itself:
+
+- `scripts/compare-agents.mjs` plays two versions of the AI at the same search depth, with randomness off, from all 49 two-move openings. It answers "is the new evaluation stronger?"
+- `scripts/skill-ladder.mjs` plays every difficulty level against every other, plus a random bot and a "greedy" bot (takes wins, blocks immediate losses, otherwise random), with real seeded randomness, as players meet them. It reports each pairing's score, a rating per player, and each player's mistake rate, graded by the perfect solver in `src/ai/solver.ts`. It answers "does the difficulty curve rise evenly?" With the current AI it takes about 45 minutes for 40 games per pairing on two cores; most of that is levels 4 and 5 searching.
+
+```
+node scripts/skill-ladder.mjs --games 40 --seed 1
+```
+
+`src/ai/bitboard.ts` and `src/ai/solver.ts` are a bitboard position and a perfect solver after [Pascal Pons's](http://blog.gamesolver.org/solving-connect-four/). The app doesn't use them to play yet. The solver settles most positions with 12 or more stones in well under a second; earlier positions can take minutes.
+
 ### Embedding
 The app can be embedded in an `<iframe>`. It makes no requests except for its own files: the fonts (Fredoka, Nunito, Space Grotesk, Inter and Chakra Petch, all under the SIL Open Font License, from [Fontsource](https://fontsource.org)) are bundled with it. Add `?theme=…` to the `src` to choose a theme.
 

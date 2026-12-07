@@ -20,13 +20,14 @@ npm run e2e       # builds, then Playwright in Chromium, Firefox and WebKit
 ## Where things are
 
 - `src/game/`: board helpers and win/draw detection (`board.ts`, `status.ts`).
-- `src/ai/`: `alphaBeta.ts` (search, evaluation, difficulty levels), `chooseMove.ts` (handles a worker request: injectable `random`, the ~500 ms delay), `agent.worker.ts` (worker entry, imported with `?worker&inline`).
+- `src/ai/`: `alphaBeta.ts` (search, evaluation, difficulty levels), `chooseMove.ts` (handles a worker request: injectable `random`, the ~500 ms delay), `agent.worker.ts` (worker entry, imported with `?worker&inline`), `bitboard.ts` and `solver.ts` (fast position and perfect solver, used by the tests and the skill ladder, not yet by the app).
 - `src/components/ConnectFour.vue`: the game UI, keyboard, mouse and touch play, the compact (phone) layout and screen-reader announcements. `PlayerPanel.vue`, `DifficultySlider.vue`, `ThemeSwitcher.vue`, `ColorPicker.vue`, `ColorSwatches.vue` and `SettingsSheet.vue` are its parts.
 - `src/theme.ts`: the three themes (Classic, Minimalist, Arcade), their piece palettes and how the starting theme is chosen. `src/assets/css/styles.scss` holds each theme's custom properties, layout (grid areas) and piece markings.
 - `tests/characterization/`: tests that pin game and AI behaviour. Read its README before touching `src/game/` or `src/ai/`.
-- `tests/unit/`: AI tactics (takes wins, blocks losses at levels 1-5) and the worker protocol.
+- `tests/unit/`: AI tactics (takes wins, blocks losses at levels 1-5), the worker protocol, and the bitboard and solver (checked against the board helpers and brute force).
 - `tests/e2e/`: Playwright: accessibility (axe-core, keyboard, live regions), embedding (sandboxed iframes, no requests to other hosts, 390 px layout). `tests/e2e/server.mjs` serves `dist/` like GitHub Pages.
 - `scripts/compare-agents.mjs`: plays two versions of the AI against each other.
+- `scripts/skill-ladder.mjs`: measures the difficulty curve (every level against every other and two reference bots, with ratings and solver-graded mistake rates).
 
 ## Rules
 
