@@ -32,7 +32,7 @@ const OPTIONS: PlayerOption[] = ['Human', 'AI'];
 import { computed } from 'vue';
 import DifficultySlider from './DifficultySlider.vue';
 import ColorSwatches from './ColorSwatches.vue';
-import type { Level } from '../ai/alphaBeta.ts';
+import type { Level } from '../ai/levels.ts';
 import { playerName } from '../game/players.ts';
 
 const props = defineProps<{

@@ -1,6 +1,6 @@
 # Connect 4 (Vue 3 + TypeScript + Vite)
 
-Connect Four against a friend or an alpha-beta AI that runs in a Web Worker. Deployed to GitHub Pages under `/connect-4-vue/`.
+Connect Four against a friend or an AI (six difficulty levels, a perfect solver at the top) that runs in a Web Worker. Deployed to GitHub Pages under `/connect-4-vue/`.
 
 ## Verify every change
 
@@ -20,20 +20,19 @@ npm run e2e       # builds, then Playwright in Chromium, Firefox and WebKit
 ## Where things are
 
 - `src/game/`: board helpers and win/draw detection (`board.ts`, `status.ts`).
-- `src/ai/`: `alphaBeta.ts` (search, evaluation, difficulty levels), `chooseMove.ts` (handles a worker request: injectable `random`, the ~500 ms delay), `agent.worker.ts` (worker entry, imported with `?worker&inline`), `bitboard.ts` and `solver.ts` (fast position and perfect solver, used by the tests and the skill ladder, not yet by the app).
+- `src/ai/`: `levels.ts` (the difficulty levels: novice play at 0-1, search at 2-4, solver plus search at 5), `search.ts` (alpha-beta search and heuristic evaluation), `solver.ts` (perfect solver), `bitboard.ts` (the fast position all three use), `chooseMove.ts` (handles a worker request: injectable `random`, the ~500 ms minimum reply time), `agent.worker.ts` (worker entry, imported with `?worker&inline`).
 - `src/components/ConnectFour.vue`: the game UI, keyboard, mouse and touch play, the compact (phone) layout and screen-reader announcements. `PlayerPanel.vue`, `DifficultySlider.vue`, `ThemeSwitcher.vue`, `ColorPicker.vue`, `ColorSwatches.vue` and `SettingsSheet.vue` are its parts.
 - `src/theme.ts`: the three themes (Classic, Minimalist, Arcade), their piece palettes and how the starting theme is chosen. `src/assets/css/styles.scss` holds each theme's custom properties, layout (grid areas) and piece markings.
 - `tests/characterization/`: tests that pin game and AI behaviour. Read its README before touching `src/game/` or `src/ai/`.
-- `tests/unit/`: AI tactics (takes wins, blocks losses at levels 1-5), the worker protocol, and the bitboard and solver (checked against the board helpers and brute force).
+- `tests/unit/`: AI tactics (takes wins, blocks losses at levels 2-5, and at 0-1 without deliberate mistakes), the levels (level 5 keeps the best result, forced wins, novice vision), the worker protocol, and the bitboard and solver (checked against the board helpers and brute force).
 - `tests/e2e/`: Playwright: accessibility (axe-core, keyboard, live regions), embedding (sandboxed iframes, no requests to other hosts, 390 px layout). `tests/e2e/server.mjs` serves `dist/` like GitHub Pages.
-- `scripts/compare-agents.mjs`: plays two versions of the AI against each other.
-- `scripts/skill-ladder.mjs`: measures the difficulty curve (every level against every other and two reference bots, with ratings and solver-graded mistake rates).
+- `scripts/skill-ladder.mjs`: measures the difficulty curve (every level against every other and two reference bots, with ratings and solver-graded mistake rates), and plays two versions of the AI against each other (`--baseline`). Results in `docs/skill-ladder.md`.
 
 ## Rules
 
 - **Pinned behaviour.** Refactors must not change any expected value in `tests/characterization/` (including `golden-positions.mjs`). If a pin fails, fix the code. If the old behaviour really is wrong, stop and ask before changing it. An intentional change re-records only the affected pins, says which ones changed in the commit message, and is noted in `tests/characterization/README.md`.
-- **AI changes** (evaluation, search, difficulty) need evidence: run `scripts/compare-agents.mjs` against the previous version and put the results in the pull request. The AI must keep opening in the centre column at every search depth (pinned).
-- **Randomness:** the AI takes a `random` function; tests pass constants (`0` = base depth, no skipped moves; `0.99` = last depth option, every move skipped at level 0). Keep that meaning.
+- **AI changes** (evaluation, search, difficulty) need evidence: run `scripts/skill-ladder.mjs`, and with `--baseline <previous version> --vs-baseline` against the previous version (check it out with `git worktree`), and put the results in the pull request and `docs/skill-ladder.md`. Every level must open in the centre column with randomness disabled, and levels 3-5 always (pinned). Levels 2-5 must never miss a win in one or a needed block (pinned).
+- **Randomness:** the AI takes a `random` function; every random choice takes its best branch at 0. Tests pass constants (`0` = no deliberate mistakes; `0.99` = every mistake the level allows). Keep that meaning. Level 5's solver and search are limited by node counts, not time, so a move depends only on the board, the level and `random`.
 - **Embedding:** no network requests except the app's own files. The worker is bundled inline and started from a `blob:` URL as a classic worker so it runs in an iframe sandboxed with `allow-scripts` alone. Don't switch it back to `new Worker(new URL(...))` or a module worker. The e2e tests check this in both browsers.
 - **Accessibility:** keep keyboard play (arrows, Home/End, Enter/Space), the live-region announcements and the non-colour piece markings working in every theme. The e2e tests and the axe scan (each theme, light and dark) cover these.
 - **Themes and layouts:** a UI change must work in all three themes, at the widths the e2e tests check (390, 900, 1100 and 1280 px), and in the compact layout (under 760 px wide or 500 px tall), which must fit one screen without scrolling at the phone sizes in `tests/e2e/compact.spec.ts`, portrait and landscape. Its height is `--app-height`, measured in `ConnectFour.vue`, and the page is locked from scrolling when it fits (`html.compact-fits`). Don't size it with `100vh`/`100dvh` or give it a `vh` minimum: on iPhone Safari those don't match the visible screen, and desktop browsers (and so the tests) can't show the difference.

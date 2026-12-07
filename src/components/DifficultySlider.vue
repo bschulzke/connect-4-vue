@@ -12,7 +12,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { Level } from '../ai/alphaBeta.ts';
+import type { Level } from '../ai/levels.ts';
 import { playerName } from '../game/players.ts';
 
 const props = defineProps<{

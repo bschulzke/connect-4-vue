@@ -4,7 +4,8 @@
 // often each one makes mistakes, graded by the perfect solver.
 //
 //   node scripts/skill-ladder.mjs [--games 100] [--seed 1] [--levels 0,1,2,3,4,5]
-//                                 [--ai src/ai/alphaBeta.ts] [--grade-nodes 300000] [--json out.json]
+//                                 [--ai src/ai/levels.ts] [--grade-nodes 300000] [--json out.json]
+//                                 [--baseline path/to/other/ai.ts [--vs-baseline]]
 //
 // Players:
 //   random   picks a legal column uniformly.
@@ -12,15 +13,21 @@
 //            otherwise picks uniformly. A stand-in for a novice who knows the
 //            rules and watches for fours, but plans nothing.
 //   L0..L5   the app's AI at that difficulty level. `--ai` is a module that
-//            exports either AlphaBetaPlayer (as src/ai/alphaBeta.ts does) or
-//            pickMove(board, player, level, random).
+//            exports pickMove(board, player, level, random) (as
+//            src/ai/levels.ts does) or, for the AI before December 2026, an
+//            AlphaBetaPlayer class.
+//   old-L0.. the same levels from `--baseline`, another version of the AI
+//            (for example the previous one, checked out with `git worktree`).
+//            With --vs-baseline, each level plays only its old counterpart
+//            (L3 against old-L3, and so on) instead of the full round-robin.
 //
 // Each pairing plays --games games from the empty board, alternating who
 // moves first. Every game has its own seed, so results don't depend on the
 // number of threads.
 //
 // Ratings are Elo-scale Bradley-Terry estimates from all games (a draw counts
-// half), anchored at random = 0, with one virtual draw per pairing so a
+// half), anchored at random = 0 (not reported with --vs-baseline, where the
+// pairings don't connect into one scale), with one virtual draw per pairing so a
 // player that wins every game still gets a finite rating.
 //
 // Mistakes: the solver gives each position's value for the player to move
@@ -55,7 +62,10 @@ function mulberry32(seed) {
 }
 
 function parseArgs(argv) {
-  const opts = { games: 100, seed: 1, levels: [0, 1, 2, 3, 4, 5], ai: 'src/ai/alphaBeta.ts', gradeNodes: 300000, json: null };
+  const opts = {
+    games: 100, seed: 1, levels: [0, 1, 2, 3, 4, 5], ai: 'src/ai/levels.ts', gradeNodes: 300000, json: null,
+    baseline: null, vsBaseline: false,
+  };
   for (let i = 0; i < argv.length; i++) {
     const value = argv[i + 1];
     switch (argv[i]) {
@@ -65,6 +75,8 @@ function parseArgs(argv) {
       case '--ai': opts.ai = value; i++; break;
       case '--grade-nodes': opts.gradeNodes = Number(value); i++; break;
       case '--json': opts.json = value; i++; break;
+      case '--baseline': opts.baseline = value; i++; break;
+      case '--vs-baseline': opts.vsBaseline = true; break;
       default:
         console.error(`unknown option ${argv[i]}`);
         process.exit(2);
@@ -75,10 +87,15 @@ function parseArgs(argv) {
 
 // ---------------------------------------------------------------- worker ---
 
-async function loadPlayers(aiPath, board) {
-  const ai = await import(pathToFileURL(resolve(aiPath)).href);
-  const pickMove = ai.pickMove
+async function loadPickMove(path) {
+  const ai = await import(pathToFileURL(resolve(path)).href);
+  return ai.pickMove
     ?? ((b, player, level, random) => new ai.AlphaBetaPlayer(player, 3 - player, String(level), random).getAlphaBetaMove(b));
+}
+
+async function loadPlayers(aiPath, baselinePath, board) {
+  const pickMove = await loadPickMove(aiPath);
+  const oldPickMove = baselinePath ? await loadPickMove(baselinePath) : null;
 
   const legal = (b) => [...Array(COLS).keys()].filter((c) => b[c][0] === 0);
   const winsWith = (b, col, player) => {
@@ -99,6 +116,10 @@ async function loadPlayers(aiPath, board) {
         return m[Math.floor(random() * m.length)];
       };
     }
+    if (name.startsWith('old-L')) {
+      const level = Number(name.slice(5));
+      return (b, player, random) => oldPickMove(board.cloneBoard(b), player, level, random);
+    }
     const level = Number(name.slice(1));
     return (b, player, random) => pickMove(board.cloneBoard(b), player, level, random);
   };
@@ -108,7 +129,7 @@ async function runWorker() {
   const board = await import(pathToFileURL(resolve('src/game/board.ts')).href);
   const { Position } = await import(pathToFileURL(resolve('src/ai/bitboard.ts')).href);
   const { Solver, SearchLimitReached } = await import(pathToFileURL(resolve('src/ai/solver.ts')).href);
-  const playerFor = await loadPlayers(workerData.ai, board);
+  const playerFor = await loadPlayers(workerData.ai, workerData.baseline, board);
   const solver = new Solver({ tableEntries: 1 << 21 });
   solver.nodeLimit = workerData.gradeNodes;
 
@@ -230,7 +251,7 @@ function ratings(players, results) {
       }
       return wins / denom;
     });
-    const anchor = next[idx.get('random')];
+    const anchor = next[idx.get('random') ?? 0];
     const scaled = next.map((x) => x / anchor);
     const change = Math.max(...scaled.map((x, i) => Math.abs(Math.log(x / r[i]))));
     r = scaled;
@@ -241,16 +262,26 @@ function ratings(players, results) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
-  const players = ['random', 'greedy', ...opts.levels.map((l) => `L${l}`)];
-  const jobs = [];
-  let pair = 0;
-  for (let i = 0; i < players.length; i++) {
-    for (let j = i + 1; j < players.length; j++, pair++) {
-      for (let game = 0; game < opts.games; game++) {
-        jobs.push({ a: players[i], b: players[j], game, seed: (opts.seed * 1000003 + pair * 10007 + game) | 0 });
-      }
+  const levels = opts.levels.map((l) => `L${l}`);
+  const old = opts.baseline ? opts.levels.map((l) => `old-L${l}`) : [];
+  const pairs = [];
+  if (opts.vsBaseline) {
+    if (!opts.baseline) {
+      console.error('--vs-baseline needs --baseline');
+      process.exit(2);
     }
+    opts.levels.forEach((l) => pairs.push([`L${l}`, `old-L${l}`]));
+  } else {
+    const all = ['random', 'greedy', ...levels, ...old];
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) pairs.push([all[i], all[j]]);
   }
+  const players = [...new Set(pairs.flat())];
+  const jobs = [];
+  pairs.forEach(([a, b], pair) => {
+    for (let game = 0; game < opts.games; game++) {
+      jobs.push({ a, b, game, seed: (opts.seed * 1000003 + pair * 10007 + game) | 0 });
+    }
+  });
 
   const results = [];
   let next = 0;
@@ -259,7 +290,7 @@ async function main() {
   await Promise.all(
     Array.from({ length: threads }, () => new Promise((done, fail) => {
       const worker = new Worker(new URL(import.meta.url), {
-        workerData: { ai: opts.ai, gradeNodes: opts.gradeNodes },
+        workerData: { ai: opts.ai, baseline: opts.baseline, gradeNodes: opts.gradeNodes },
         execArgv: process.execArgv,
       });
       const send = () => (next < jobs.length ? worker.postMessage(jobs[next++]) : worker.terminate().then(done));
@@ -298,29 +329,44 @@ async function main() {
   const out = [];
   out.push(`AI: ${opts.ai} · ${opts.games} games per pairing · seed ${opts.seed} · grading up to ${opts.gradeNodes} nodes per position`);
   out.push('');
-  out.push('Score of the row player against the column player (a draw counts half):');
-  out.push('');
-  out.push(`| | ${players.join(' | ')} |`);
-  out.push(`| --- | ${players.map(() => '---:').join(' | ')} |`);
-  for (const p of players) {
-    const cells = players.map((q) => {
-      if (p === q) return '';
-      const key = pairScore[`${p}|${q}`] ? `${p}|${q}` : `${q}|${p}`;
-      const ps = pairScore[key];
-      const mine = key.startsWith(`${p}|`) ? ps.a : ps.b;
-      return pct((mine + ps.draws / 2) / (ps.a + ps.draws + ps.b));
-    });
-    out.push(`| **${p}** | ${cells.join(' | ')} |`);
-  }
-  out.push('');
-  out.push('| Player | Rating | Score | Mistakes per graded move | Graded | Missed win in one | Allowed win in one |');
-  out.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: |');
-  for (const p of [...players].sort((x, y) => rating[x] - rating[y])) {
+  const statsRow = (p) => {
     const t = totals[p];
-    out.push(
-      `| ${p} | ${rating[p]} | ${pct(t.points / t.games)} | ${t.graded ? pct(t.mistakes / t.graded) : 'n/a'} | ` +
-      `${pct(t.graded / t.moves)} | ${t.missedWin} | ${t.allowedWin} |`,
-    );
+    return `${t.graded ? pct(t.mistakes / t.graded) : 'n/a'} | ${pct(t.graded / t.moves)} | ${t.missedWin} | ${t.allowedWin}`;
+  };
+  if (opts.vsBaseline) {
+    // Separate pairings don't connect into one rating scale, so report each on its own.
+    out.push('| Level | New score against old | New wins | Draws | Old wins | New: mistakes per graded move | Old: mistakes per graded move |');
+    out.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: |');
+    for (const l of opts.levels) {
+      const ps = pairScore[`L${l}|old-L${l}`];
+      const t = (p) => (totals[p].graded ? pct(totals[p].mistakes / totals[p].graded) : 'n/a');
+      out.push(
+        `| ${l} | ${pct((ps.a + ps.draws / 2) / (ps.a + ps.draws + ps.b))} | ${ps.a} | ${ps.draws} | ${ps.b} | ${t(`L${l}`)} | ${t(`old-L${l}`)} |`,
+      );
+    }
+  } else {
+    out.push('Score of the row player against the column player (a draw counts half):');
+    out.push('');
+    out.push(`| | ${players.join(' | ')} |`);
+    out.push(`| --- | ${players.map(() => '---:').join(' | ')} |`);
+    for (const p of players) {
+      const cells = players.map((q) => {
+        if (p === q) return '';
+        const key = pairScore[`${p}|${q}`] ? `${p}|${q}` : `${q}|${p}`;
+        const ps = pairScore[key];
+        if (!ps) return '';
+        const mine = key.startsWith(`${p}|`) ? ps.a : ps.b;
+        return pct((mine + ps.draws / 2) / (ps.a + ps.draws + ps.b));
+      });
+      out.push(`| **${p}** | ${cells.join(' | ')} |`);
+    }
+    out.push('');
+    out.push('| Player | Rating | Score | Mistakes per graded move | Graded | Missed win in one | Allowed win in one |');
+    out.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: |');
+    for (const p of [...players].sort((x, y) => rating[x] - rating[y])) {
+      const t = totals[p];
+      out.push(`| ${p} | ${rating[p]} | ${pct(t.points / t.games)} | ${statsRow(p)} |`);
+    }
   }
   out.push('');
   out.push(`${results.length} games, ${threads} threads, ${seconds.toFixed(0)} s.`);

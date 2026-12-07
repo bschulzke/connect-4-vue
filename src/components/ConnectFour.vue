@@ -152,7 +152,7 @@ import {
 } from '../game/board.ts';
 import { gameStatus } from '../game/status.ts';
 import { playerName } from '../game/players.ts';
-import type { Level } from '../ai/alphaBeta.ts';
+import type { Level } from '../ai/levels.ts';
 import type { AgentReply, AgentRequest } from '../ai/chooseMove.ts';
 // The worker is bundled into this script and started from a blob: URL, not
 // fetched from its own file. In an iframe sandboxed without

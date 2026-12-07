@@ -1,20 +1,19 @@
-// At every difficulty from 1 to 5 the AI takes an immediate win and blocks
-// an immediate loss. Level 0 is left out: it skips moves on purpose (see
-// tests/characterization/README.md).
-//
-// Each level searches one of up to three depths, chosen with Math.random
-// ([base, base + 1, base - 1] where they exist). random = 0, 0.5 and 0.99
-// between them pick every option for every level.
+// From difficulty 2 up, the AI always takes an immediate win and blocks an
+// immediate loss, whatever Math.random returns. Levels 0 and 1 play like
+// novices and can miss either on purpose (see src/ai/levels.ts); with
+// Math.random = 0 they make no deliberate mistakes, so they must find these
+// too. The positions cover rows, columns and diagonals.
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { AlphaBetaPlayer } from '../../src/ai/alphaBeta.ts';
+import { pickMove } from '../../src/ai/levels.ts';
 import { cloneBoard, getRowForMove, isWinningState, makeMove } from '../../src/game/board.ts';
 import { board } from '../characterization/boards.mjs';
 
-const LEVELS = [1, 2, 3, 4, 5];
+const LEVELS = [2, 3, 4, 5];
 const RANDOM_VALUES = [0, 0.5, 0.99];
+const NOVICE_LEVELS = [0, 1];
 
 const wins = {
   'horizontal, player one to move': {
@@ -89,7 +88,7 @@ const blocks = {
 };
 
 function aiMove(position, player, level, random) {
-  return new AlphaBetaPlayer(player, 3 - player, level, () => random).getAlphaBetaMove(cloneBoard(position));
+  return pickMove(cloneBoard(position), player, level, () => random);
 }
 
 describe('position sanity checks', () => {
@@ -139,5 +138,20 @@ for (const level of LEVELS) {
       const { player, position, blockingMove } = blocks['horizontal threat, player two to move'];
       assert.equal(aiMove(position, player, String(level), 0), blockingMove);
     });
+  });
+}
+
+for (const level of NOVICE_LEVELS) {
+  describe(`level ${level}, no deliberate mistakes (random 0)`, () => {
+    for (const [name, { player, position, winningMoves }] of Object.entries(wins)) {
+      it(`takes the win (${name})`, () => {
+        assert.ok(winningMoves.includes(aiMove(position, player, level, 0)));
+      });
+    }
+    for (const [name, { player, position, blockingMove }] of Object.entries(blocks)) {
+      it(`blocks (${name})`, () => {
+        assert.equal(aiMove(position, player, level, 0), blockingMove);
+      });
+    }
   });
 }
