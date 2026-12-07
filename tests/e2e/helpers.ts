@@ -117,3 +117,41 @@ export function foreignRequests(urls: string[]): string[] {
     return !allowed.has(new URL(url).origin);
   });
 }
+
+/**
+ * Lets a test hold the AI's replies, so it can look at the page during the
+ * AI's turn without racing the reply. Call before page.goto. The worker
+ * itself is untouched (still the app's own classic worker from a blob: URL);
+ * only delivery of its messages to the page is paused, then replayed in order
+ * by release().
+ */
+export async function controlAiReplies(page: Page) {
+  await page.addInitScript(() => {
+    const RealWorker = window.Worker;
+    const held: (() => void)[] = [];
+    const w = window as unknown as { __aiHold: boolean; __aiRelease: () => void };
+    w.__aiHold = false;
+    w.__aiRelease = () => {
+      w.__aiHold = false;
+      held.splice(0).forEach((deliver) => deliver());
+    };
+    class HoldableWorker extends RealWorker {
+      set onmessage(handler: ((e: MessageEvent) => void) | null) {
+        super.onmessage = handler
+          ? (e: MessageEvent) => {
+              if (w.__aiHold) held.push(() => handler.call(this, e));
+              else handler.call(this, e);
+            }
+          : null;
+      }
+      get onmessage() {
+        return super.onmessage;
+      }
+    }
+    window.Worker = HoldableWorker;
+  });
+  return {
+    hold: () => page.evaluate(() => ((window as unknown as { __aiHold: boolean }).__aiHold = true)),
+    release: () => page.evaluate(() => (window as unknown as { __aiRelease: () => void }).__aiRelease()),
+  };
+}

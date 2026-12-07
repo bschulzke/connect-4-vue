@@ -4,6 +4,7 @@ import {
   AI_TIMEOUT,
   APP_URL,
   app,
+  controlAiReplies,
   foreignRequests,
   playKeyboardGame,
   recordRequests,
@@ -33,13 +34,18 @@ test.describe('keyboard play', () => {
   });
 
   test('keys are ignored while the AI is thinking', async ({ page }) => {
+    // The AI's reply is held, so the keys are sure to arrive during its turn.
+    const ai = await controlAiReplies(page);
     await page.goto(APP_URL);
     const { board, p1, p2 } = app(page);
     await tabToBoard(page, board);
+    await ai.hold();
     await page.keyboard.press('Enter');
     await expect(board).toHaveAttribute('aria-disabled', 'true');
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('Enter');
+    await expect(p2).toHaveCount(0);
+    await ai.release();
     await waitForHumanTurnOrEnd(page);
     await expect(p1).toHaveCount(1);
     await expect(p2).toHaveCount(1);
