@@ -2,19 +2,23 @@
 // tests can run it directly.
 
 import type { Board, Cell } from '../game/board.ts';
-import { AlphaBetaPlayer, type Level } from './alphaBeta.ts';
+import { pickMove, type Level } from './levels.ts';
 
 /**
  * The message the component sends:
  *   [validMoves, board, playerNumber, otherPlayerNumber, level]
- * validMoves is not used; the AI works out legal moves from the board.
+ * validMoves and otherPlayerNumber are not used; the AI works out legal moves
+ * and the opponent from the board.
  */
 export type AgentRequest = [validMoves: number[], board: Board, player: Cell, other: Cell, level: Level];
 
 /** The reply: a column, or undefined if the board is full. */
 export type AgentReply = number | undefined;
 
-/** How long the AI waits before searching, so its moves don't appear instantly. */
+/**
+ * The shortest time the AI takes to reply, so its moves don't appear
+ * instantly. Time spent searching counts towards it.
+ */
 export const THINKING_DELAY_MS = 500;
 
 export interface ChooseMoveOptions {
@@ -26,10 +30,11 @@ export interface ChooseMoveOptions {
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export async function chooseMove(
-  [, board, player, other, level]: AgentRequest,
+  [, board, player, , level]: AgentRequest,
   { post, delay = sleep, random = Math.random }: ChooseMoveOptions,
 ): Promise<void> {
-  await delay(THINKING_DELAY_MS);
-  const agent = new AlphaBetaPlayer(player, other, level, random);
-  post(agent.getAlphaBetaMove(board));
+  const started = Date.now();
+  const move = pickMove(board, player, level, random);
+  await delay(Math.max(0, THINKING_DELAY_MS - (Date.now() - started)));
+  post(move);
 }

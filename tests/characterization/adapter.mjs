@@ -1,14 +1,15 @@
 // Adapter between the characterization tests and the app's modules.
 //
-// It has the same exports as the adapter used for the 2023 recording (see git
-// history for legacy-adapter.mjs), so the test files and their expected values
-// are unchanged. The modules are TypeScript; Node runs them directly by
-// stripping the types (the test scripts pass --experimental-strip-types for
-// Node versions where that is not yet the default).
+// The game-logic exports are the same as the adapter used for the 2023
+// recording (see git history for legacy-adapter.mjs). The AI exports changed
+// with the AI overhaul (December 2026): see README.md in this folder. The
+// modules are TypeScript; Node runs them directly by stripping the types (the
+// test scripts pass --experimental-strip-types for Node versions where that is
+// not yet the default).
 
 import { getRowForMove, isValidMove as boardIsValidMove, isWinningState } from '../../src/game/board.ts';
 import { gameStatus as boardStatus } from '../../src/game/status.ts';
-import { AlphaBetaPlayer } from '../../src/ai/alphaBeta.ts';
+import { pickMove } from '../../src/ai/levels.ts';
 import { chooseMove } from '../../src/ai/chooseMove.ts';
 
 /** Used when a test does not stub randomness, so an unexpected call fails loudly. */
@@ -37,28 +38,14 @@ export function workerIsWinningState(game, playerNum) {
 }
 
 /**
- * The column the AI picks, calling the search directly (no message, no delay).
+ * The column the AI picks, calling it directly (no message, no delay).
  * `level` is passed exactly as the app passes it: the difficulty slider sends
  * strings "0".."5", the initial value is the number 1, and hints send the number 5.
- * `random` replaces Math.random for the AI.
+ * `random` replaces Math.random for the AI. `other` is accepted for the old
+ * call shape and ignored: the AI works out the opponent itself.
  */
-export function aiMove(game, { player, other, level, random }) {
-  return new AlphaBetaPlayer(player, other, level, random ?? noRandomness).getAlphaBetaMove(clone(game));
-}
-
-/**
- * The AI's static evaluation of a board from `player`'s point of view
- * (+1000 / -1000 for a win / loss, otherwise weighted counts of threats).
- */
-export function aiEvaluation(game, { player, other }) {
-  return new AlphaBetaPlayer(player, other, 1, noRandomness).evaluationFunction(clone(game));
-}
-
-/** The search depth the AI actually uses for a difficulty level, given a Math.random value. */
-export function aiSearchDepth(game, { level, random }) {
-  const agent = new AlphaBetaPlayer(1, 2, level, random ?? noRandomness);
-  agent.getAlphaBetaMove(clone(game));
-  return agent.depthLimit;
+export function aiMove(game, { player, level, random }) {
+  return pickMove(clone(game), player, level, random ?? noRandomness);
 }
 
 /**

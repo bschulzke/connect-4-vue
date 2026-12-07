@@ -273,3 +273,14 @@ export class Position {
 /** Each column's cells in the low and high words (one of the two is 0). */
 export const COLUMN_LO: readonly number[] = Array.from({ length: WIDTH }, (_, c) => (c < LO_COLS ? COLUMN << offset(c) : 0));
 export const COLUMN_HI: readonly number[] = Array.from({ length: WIDTH }, (_, c) => (c < LO_COLS ? 0 : COLUMN << offset(c)));
+
+/** The bit for a cell (row 0 = bottom) as [lo, hi]. */
+export function cellMask(col: number, row: number): [number, number] {
+  const bit = 1 << (offset(col) + row);
+  return col < LO_COLS ? [bit, 0] : [0, bit];
+}
+
+/** Winning cells for the stones `pos` among the empty cells of `mask`, as [lo, hi]. */
+export function winningCellsOf(posLo: number, posHi: number, maskLo: number, maskHi: number, out: Int32Array): void {
+  winningCells(posLo, posHi, maskLo, maskHi, out);
+}
