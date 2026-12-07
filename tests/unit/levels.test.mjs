@@ -44,7 +44,7 @@ function randomPositions(count, stones, seed) {
 const mirror = (b) => b.slice().reverse().map((col) => col.slice());
 
 describe('level 5', () => {
-  it('keeps the best game-theoretic result in 30 positions of 14-20 stones, at any randomness', () => {
+  it('keeps the best game-theoretic result in 32 positions of 14-20 stones, at any randomness', () => {
     const referee = new Solver({ tableEntries: 1 << 20 });
     let checked = 0;
     for (const stones of [14, 16, 18, 20]) {
@@ -60,7 +60,7 @@ describe('level 5', () => {
         checked++;
       }
     }
-    assert.ok(checked >= 30);
+    assert.equal(checked, 32);
   });
 });
 
