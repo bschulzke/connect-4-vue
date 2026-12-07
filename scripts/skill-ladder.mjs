@@ -43,6 +43,10 @@
 // didn't) and "allowed win" (left the opponent an immediate win when some
 // move didn't, even if that move would only have lost later).
 //
+// "Slips per game" adds the two: how often, per game, a player hands its
+// opponent something a person would notice. It is the closest measure here to
+// how a level feels to play against.
+//
 // Mistake rates aren't comparable across players on their own: stronger
 // players reach longer, closer games, with more positions where a move can
 // go wrong. Read them alongside the scores.
@@ -383,17 +387,19 @@ async function main() {
   out.push('');
   const statsRow = (p) => {
     const t = totals[p];
-    return `${t.graded ? pct(t.mistakes / t.graded) : 'n/a'} | ${pct(t.graded / t.moves)} | ${t.missedWin} | ${t.allowedWin}`;
+    return `${t.graded ? pct(t.mistakes / t.graded) : 'n/a'} | ${pct(t.graded / t.moves)} | ${t.missedWin} | ${t.allowedWin} | ${((t.missedWin + t.allowedWin) / t.games).toFixed(2)}`;
   };
   if (opts.vsBaseline) {
     // Separate pairings don't connect into one rating scale, so report each on its own.
-    out.push('| Level | New score against old | New wins | Draws | Old wins | New: mistakes per graded move | Old: mistakes per graded move |');
-    out.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: |');
+    out.push('| Level | New score against old | New wins | Draws | Old wins | New: mistakes per graded move | Old: mistakes per graded move | New: slips per game | Old: slips per game |');
+    out.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
     for (const l of opts.levels) {
       const ps = pairScore[`L${l}|old-L${l}`];
       const t = (p) => (totals[p].graded ? pct(totals[p].mistakes / totals[p].graded) : 'n/a');
+      const slips = (p) => ((totals[p].missedWin + totals[p].allowedWin) / totals[p].games).toFixed(2);
       out.push(
-        `| ${l} | ${pct((ps.a + ps.draws / 2) / (ps.a + ps.draws + ps.b))} | ${ps.a} | ${ps.draws} | ${ps.b} | ${t(`L${l}`)} | ${t(`old-L${l}`)} |`,
+        `| ${l} | ${pct((ps.a + ps.draws / 2) / (ps.a + ps.draws + ps.b))} | ${ps.a} | ${ps.draws} | ${ps.b} | ${t(`L${l}`)} | ${t(`old-L${l}`)} | ` +
+        `${slips(`L${l}`)} | ${slips(`old-L${l}`)} |`,
       );
     }
   } else {
@@ -413,8 +419,8 @@ async function main() {
       out.push(`| **${p}** | ${cells.join(' | ')} |`);
     }
     out.push('');
-    out.push('| Player | Rating | Score | Mistakes per graded move | Graded | Missed win in one | Allowed win in one |');
-    out.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: |');
+    out.push('| Player | Rating | Score | Mistakes per graded move | Graded | Missed win in one | Allowed win in one | Slips per game |');
+    out.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
     for (const p of [...players].sort((x, y) => rating[x] - rating[y])) {
       const t = totals[p];
       out.push(`| ${p} | ${rating[p]} | ${pct(t.points / t.games)} | ${statsRow(p)} |`);

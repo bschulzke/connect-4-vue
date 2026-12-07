@@ -1,5 +1,6 @@
-// From difficulty 2 up, the AI always takes an immediate win and blocks an
-// immediate loss, whatever Math.random returns. Levels 0 and 1 play like
+// From difficulty 3 up, the AI always takes an immediate win and blocks an
+// immediate loss, whatever Math.random returns; level 2 does on its careful
+// turns (three in four), and on hasty ones plays as level 1. Levels 0 and 1 play like
 // novices and can miss either on purpose (see src/ai/levels.ts); with
 // Math.random = 0 they make no deliberate mistakes, so they must find these
 // too. The positions cover rows, columns and diagonals.
@@ -11,8 +12,10 @@ import { pickMove } from '../../src/ai/levels.ts';
 import { cloneBoard, getRowForMove, isWinningState, makeMove } from '../../src/game/board.ts';
 import { board } from '../characterization/boards.mjs';
 
-const LEVELS = [2, 3, 4, 5];
+const LEVELS = [3, 4, 5];
 const RANDOM_VALUES = [0, 0.5, 0.99];
+// Level 2 plays a hasty, level-1-style move when Math.random is 0.75 or more.
+const CAREFUL_LEVEL_2 = [0, 0.5, 0.74];
 const NOVICE_LEVELS = [0, 1];
 
 const wins = {
@@ -155,3 +158,18 @@ for (const level of NOVICE_LEVELS) {
     }
   });
 }
+
+describe('level 2, careful turns', () => {
+  for (const random of CAREFUL_LEVEL_2) {
+    for (const [name, { player, position, winningMoves }] of Object.entries(wins)) {
+      it(`takes the win (${name}), random ${random}`, () => {
+        assert.ok(winningMoves.includes(aiMove(position, player, 2, random)));
+      });
+    }
+    for (const [name, { player, position, blockingMove }] of Object.entries(blocks)) {
+      it(`blocks (${name}), random ${random}`, () => {
+        assert.equal(aiMove(position, player, 2, random), blockingMove);
+      });
+    }
+  }
+});

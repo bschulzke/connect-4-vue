@@ -58,6 +58,11 @@ The novice fix (December 2026, branch `fix/novice-open-three`) made levels 0 and
 2. **Deliberate mistakes:** making every mistake, level 0 now answers the column threat in column 6 instead of 1 (still missing the block). Level 1 now blocks that threat even then, so its "misses a block" pin moved to the bottom-row threat (it plays 1 instead of 3).
 3. `tests/unit/novice-plan.test.mjs` pins how often the plan still works: 20-50% against level 0, at most 15% against level 1, never from level 2 up.
 
+The level 2 bridge (December 2026, branch `feat/level-2-bridge`) made a quarter of level 2's turns hasty, played as level 1 plays, because the step from level 1 (which hands over wins now and then) to level 2 (which never did) felt too large. It also raised level 3's softmax temperature from 6 to 10. Pins changed:
+
+1. **"Levels 2-5 never miss a win or a block"** is now "levels 3-5"; level 2 is pinned to never miss on a careful turn (`Math.random` below 0.75) and, making every mistake, to play as level 1 does (it misses the bottom-row block).
+2. **Unit tests:** level 2's tactics are checked on careful turns only, and the bottom-row plan may beat level 2 at most 5% of the time (it never did before). Recorded moves (randomness disabled) are unchanged: a careful turn picks the same move, and level 3's best move doesn't depend on its temperature.
+
 To measure the AI, or to play two versions against each other, use `scripts/skill-ladder.mjs` (usage in its header).
 
 ## Known quirks (pinned as-is)
