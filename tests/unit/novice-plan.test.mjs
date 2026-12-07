@@ -5,7 +5,8 @@
 // 2026, this beat levels 0 and 1 in four moves 69% and 88% of the time.)
 //
 // Targets: it should still work against level 0 sometimes (beginners fall for
-// it), rarely against level 1, and never from level 2 up.
+// it), rarely against level 1, very rarely against level 2 (only on a hasty
+// turn), and never from level 3 up.
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -65,9 +66,13 @@ describe('the centre-and-extend plan', () => {
     assert.ok(r <= 0.15, `level 1: ${r}`);
   });
 
-  it('never works from level 2 up', () => {
+  it('works against level 2 very rarely (at most 5% of 400 games)', () => {
+    const r = rate(2, 400, 12);
+    assert.ok(r <= 0.05, `level 2: ${r}`);
+  });
+
+  it('never works from level 3 up', () => {
     for (const [level, games] of [
-      [2, 200],
       [3, 100],
       [4, 40],
       [5, 20],

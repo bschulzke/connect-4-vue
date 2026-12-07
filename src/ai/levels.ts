@@ -9,7 +9,10 @@
 //   2-4  Alpha-beta search with a heuristic evaluation (search.ts), deeper at
 //        each level, choosing among the moves at random with weaker moves
 //        less likely (a softmax whose temperature falls with the level).
-//        From level 2 up it never misses a win in one or a needed block.
+//        Level 2 is the bridge from the novices: on some turns it plays a
+//        hasty move the way level 1 would, so it can still slip, though far
+//        less often. From level 3 up it never misses a win in one or a
+//        needed block.
 //   5    Perfect play once the solver can settle the position within a node
 //        budget (from about the middle of the game); before that, a deep
 //        search. Always opens in the centre.
@@ -54,6 +57,11 @@ interface SearchLevel {
   depth: number;
   /** Softmax temperature over search scores (evaluation units). */
   temperature: number;
+  /**
+   * Chance, each turn, of a hasty move: playing as level 1 does (no search)
+   * instead. 0 or absent for a level that is always careful.
+   */
+  hasty?: number;
 }
 
 interface PerfectLevel {
@@ -79,8 +87,8 @@ export const LEVELS: readonly LevelSpec[] = [
     seeTrap: 0.5,
     temperature: 1.5,
   },
-  { kind: 'search', depth: 2, temperature: 14 },
-  { kind: 'search', depth: 4, temperature: 6 },
+  { kind: 'search', depth: 2, temperature: 14, hasty: 0.25 },
+  { kind: 'search', depth: 4, temperature: 10 },
   { kind: 'search', depth: 6, temperature: 3 },
   { kind: 'perfect' },
 ];
@@ -324,6 +332,8 @@ export function pickMove(board: Board, player: Cell, level: Level, random: () =>
   if (spec.kind === 'perfect') return perfectMove(position, random);
 
   if (position.moves === 0 && index >= 3) return 3;
+  // A hasty turn. random() below 1 - hasty means careful, so 0 never is hasty.
+  if (spec.hasty && random() >= 1 - spec.hasty) return noviceMove(board, player, LEVELS[1] as NoviceLevel, random);
   const s = getSearch();
   s.reset();
   s.nodeLimit = Number.POSITIVE_INFINITY;

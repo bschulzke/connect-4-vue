@@ -179,8 +179,8 @@ describe('deliberate mistakes', () => {
     assert.equal(pick('mustBlockBottomRow', '1', ALWAYS_HIGH), 1);
   });
 
-  it('levels 2-5 never miss a win or a block', () => {
-    for (const level of ['2', '3', '4', '5']) {
+  it('levels 3-5 never miss a win or a block', () => {
+    for (const level of ['3', '4', '5']) {
       for (const random of [NO_RANDOMNESS, () => 0.5, ALWAYS_HIGH]) {
         assert.equal(pick('canWinVertically', level, random), 2, `level ${level}`);
         assert.equal(pick('winBeatsBlock', level, random), 6, `level ${level}`);
@@ -188,6 +188,25 @@ describe('deliberate mistakes', () => {
         assert.equal(pick('mustBlockColumnWithFullLeftColumn', level, random), 2, `level ${level}`);
       }
     }
+  });
+
+  // Level 2 is the bridge from the novices (level 2 bridge, December 2026): a
+  // quarter of its turns are hasty, played as level 1 plays. Math.random below
+  // 0.75 means a careful turn.
+  it('level 2 never misses a win or a block on a careful turn', () => {
+    for (const random of [NO_RANDOMNESS, () => 0.5, () => 0.74]) {
+      assert.equal(pick('canWinVertically', '2', random), 2);
+      assert.equal(pick('winBeatsBlock', '2', random), 6);
+      assert.equal(pick('mustBlockBottomRow', '2', random), 3);
+      assert.equal(pick('mustBlockColumnWithFullLeftColumn', '2', random), 2);
+    }
+  });
+
+  it('level 2, on a hasty turn making every mistake, plays as level 1 does and misses the row block', () => {
+    for (const name of Object.keys(positions)) {
+      assert.equal(pick(name, '2', ALWAYS_HIGH), pick(name, '1', ALWAYS_HIGH), name);
+    }
+    assert.equal(pick('mustBlockBottomRow', '2', ALWAYS_HIGH), 1);
   });
 });
 
