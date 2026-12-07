@@ -1,8 +1,10 @@
 // The difficulty levels: how the AI picks a column at levels 0-5.
 //
-//   0-1  A novice. It doesn't look ahead: it builds its own lines and likes
-//        the centre. It notices an immediate win, or a threat to block, only
-//        some of the time, and diagonals least often, as beginners do.
+//   0-1  A novice. It doesn't search: it builds its own lines, likes the
+//        centre and keeps half an eye on its opponent's lines. It notices an
+//        immediate win, a threat to block, or a move that would give its
+//        opponent two threats at once (an open three on the bottom row, say)
+//        only some of the time, and diagonals least often, as beginners do.
 //        Sometimes it plays right under a cell where its opponent would win.
 //   2-4  Alpha-beta search with a heuristic evaluation (search.ts), deeper at
 //        each level, choosing among the moves at random with weaker moves
@@ -34,6 +36,12 @@ interface NoviceLevel {
   seeWin: Record<Direction, number>;
   /** Chance of noticing an opponent's immediate win (and blocking it). */
   seeThreat: Record<Direction, number>;
+  /**
+   * Chance of noticing a move that would give the opponent two immediate
+   * wins at once (and taking that cell first), by the direction of the
+   * threatened lines.
+   */
+  seeFork: Record<Direction, number>;
   /** Chance of noticing that a move would let the opponent win at once. */
   seeTrap: number;
   /** Softmax temperature over the novice's move preferences. */
@@ -59,13 +67,15 @@ export const LEVELS: readonly LevelSpec[] = [
     kind: 'novice',
     seeWin: { vertical: 0.6, horizontal: 0.45, diagonal: 0.15 },
     seeThreat: { vertical: 0.5, horizontal: 0.35, diagonal: 0.1 },
+    seeFork: { vertical: 0.5, horizontal: 0.6, diagonal: 0.15 },
     seeTrap: 0.1,
     temperature: 3,
   },
   {
     kind: 'novice',
     seeWin: { vertical: 0.95, horizontal: 0.85, diagonal: 0.55 },
-    seeThreat: { vertical: 0.85, horizontal: 0.75, diagonal: 0.4 },
+    seeThreat: { vertical: 0.95, horizontal: 0.9, diagonal: 0.5 },
+    seeFork: { vertical: 0.9, horizontal: 0.9, diagonal: 0.45 },
     seeTrap: 0.5,
     temperature: 1.5,
   },
@@ -151,9 +161,10 @@ function winningDirections(board: Board, col: number, player: Cell): Direction[]
 }
 
 /**
- * How much a novice likes a column: the centre, and the open lines through
- * the landing cell that it would be building (more of its own stones, more
- * liking). It ignores its opponent's lines entirely.
+ * How much a novice likes a column: the centre, the open lines through the
+ * landing cell that it would be building (more of its own stones, more
+ * liking), and, less, the opponent's open lines it would be getting in the
+ * way of.
  */
 function noviceScore(board: Board, col: number, player: Cell): number {
   const r = landing(board, col);
@@ -162,22 +173,45 @@ function noviceScore(board: Board, col: number, player: Cell): number {
     // every window of four along this direction that contains the cell
     for (let start = -3; start <= 0; start++) {
       let mine = 0;
-      let open = true;
+      let theirs = 0;
+      let onBoard = true;
       for (let k = 0; k < 4; k++) {
-        const v = at(board, col + (start + k) * dc, r + (start + k) * dr);
         if (start + k === 0) continue;
-        if (v === -1 || (v !== 0 && v !== player)) {
-          open = false;
-          break;
-        }
-        if (v === player) mine++;
+        const v = at(board, col + (start + k) * dc, r + (start + k) * dr);
+        if (v === -1) onBoard = false;
+        else if (v === player) mine++;
+        else if (v !== 0) theirs++;
       }
-      // A window this move would complete counts for little: the novice
-      // only takes a win it notices (step 1 of noviceMove).
-      if (open) score += [0.5, 1.5, 3, 0.5][mine];
+      if (!onBoard) continue;
+      // A window this move would complete, or block from completing, counts
+      // for little: the novice only takes a win, or blocks one, when it
+      // notices (steps 1 and 2 of noviceMove).
+      if (theirs === 0) score += [0.5, 1.5, 3, 0.5][mine];
+      else if (mine === 0) score += [0, 0.25, 1, 0][theirs];
     }
   }
   return score;
+}
+
+/**
+ * If `player` dropping in `col` would leave them two or more immediate wins
+ * (in different columns), the directions of those winning lines; else none.
+ */
+function forkDirections(board: Board, col: number, player: Cell): Direction[] {
+  const r = landing(board, col);
+  if (r < 0 || winningDirections(board, col, player).length) return [];
+  const after = board.map((column) => column.slice());
+  after[col][HEIGHT - 1 - r] = player;
+  const dirs = new Set<Direction>();
+  let wins = 0;
+  for (let c = 0; c < WIDTH; c++) {
+    const found = winningDirections(after, c, player);
+    if (found.length) {
+      wins++;
+      found.forEach((d) => dirs.add(d));
+    }
+  }
+  return wins >= 2 ? [...dirs] : [];
 }
 
 function noviceMove(board: Board, player: Cell, spec: NoviceLevel, random: () => number): number {
@@ -194,7 +228,12 @@ function noviceMove(board: Board, player: Cell, spec: NoviceLevel, random: () =>
     const dirs = winningDirections(board, col, other);
     if (dirs.length && dirs.some((d) => random() < spec.seeThreat[d])) return col;
   }
-  // 3. Its own plans, avoiding moves that hand over a win if it notices.
+  // 3. A cell that would give the opponent two threats at once, if it notices.
+  for (const col of legal) {
+    const dirs = forkDirections(board, col, other);
+    if (dirs.length && dirs.some((d) => random() < spec.seeFork[d])) return col;
+  }
+  // 4. Its own plans, avoiding moves that hand over a win if it notices.
   let candidates = legal;
   if (random() < spec.seeTrap) {
     const safe = legal.filter((col) => {

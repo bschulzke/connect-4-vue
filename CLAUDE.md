@@ -24,9 +24,9 @@ npm run e2e       # builds, then Playwright in Chromium, Firefox and WebKit
 - `src/components/ConnectFour.vue`: the game UI, keyboard, mouse and touch play, the compact (phone) layout and screen-reader announcements. `PlayerPanel.vue`, `DifficultySlider.vue`, `ThemeSwitcher.vue`, `ColorPicker.vue`, `ColorSwatches.vue` and `SettingsSheet.vue` are its parts.
 - `src/theme.ts`: the three themes (Classic, Minimalist, Arcade), their piece palettes and how the starting theme is chosen. `src/assets/css/styles.scss` holds each theme's custom properties, layout (grid areas) and piece markings.
 - `tests/characterization/`: tests that pin game and AI behaviour. Read its README before touching `src/game/` or `src/ai/`.
-- `tests/unit/`: AI tactics (takes wins, blocks losses at levels 2-5, and at 0-1 without deliberate mistakes), the levels (level 5 keeps the best result, forced wins, novice vision), the worker protocol, and the bitboard and solver (checked against the board helpers and brute force).
+- `tests/unit/`: AI tactics (takes wins, blocks losses at levels 2-5, and at 0-1 without deliberate mistakes), the levels (level 5 keeps the best result, forced wins, novice vision), how often the centre-and-bottom-row plan beats each level (`novice-plan.test.mjs`), the worker protocol, and the bitboard and solver (checked against the board helpers and brute force).
 - `tests/e2e/`: Playwright: accessibility (axe-core, keyboard, live regions), embedding (sandboxed iframes, no requests to other hosts, 390 px layout). `tests/e2e/server.mjs` serves `dist/` like GitHub Pages.
-- `scripts/skill-ladder.mjs`: measures the difficulty curve (every level against every other and two reference bots, with ratings and solver-graded mistake rates), and plays two versions of the AI against each other (`--baseline`). Results in `docs/skill-ladder.md`.
+- `scripts/skill-ladder.mjs`: measures the difficulty curve (every level against every other and three reference bots, with ratings and solver-graded mistake rates), and plays two versions of the AI against each other (`--baseline`). Results in `docs/skill-ladder.md`.
 
 ## Rules
 

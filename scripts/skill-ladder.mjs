@@ -12,6 +12,10 @@
 //   greedy   takes an immediate win, otherwise blocks an immediate loss,
 //            otherwise picks uniformly. A stand-in for a novice who knows the
 //            rules and watches for fours, but plans nothing.
+//   builder  takes an immediate win, otherwise blocks an immediate loss,
+//            otherwise extends its longest line, preferring ends it can play
+//            at once and the centre (random among equals). A stand-in for a
+//            beginner with one plan, such as centre then along the bottom row.
 //   L0..L5   the app's AI at that difficulty level. `--ai` is a module that
 //            exports pickMove(board, player, level, random) (as
 //            src/ai/levels.ts does) or, for the AI before December 2026, an
@@ -87,6 +91,41 @@ function parseArgs(argv) {
 
 // ---------------------------------------------------------------- worker ---
 
+/** Row (0 = bottom) a stone in `col` lands on. */
+function landingRow(b, col) {
+  return ROWS - 1 - b[col].lastIndexOf(0);
+}
+
+/**
+ * The builder's liking for `col`: the longest run of its own stones the move
+ * makes (times 3), plus 1 for each end of that run it could play at once and
+ * 0.5 for each end that is empty but not yet playable. Only runs with room to
+ * become four count.
+ */
+function lineScore(b, col, player) {
+  const r = landingRow(b, col);
+  const cell = (c, rr) => (c < 0 || c >= COLS || rr < 0 || rr >= ROWS ? -1 : b[c][ROWS - 1 - rr]);
+  let best = 0;
+  for (const [dc, dr] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+    let run = 1;
+    let ends = 0;
+    let room = 1;
+    for (const sign of [1, -1]) {
+      let k = 1;
+      while (cell(col + sign * k * dc, r + sign * k * dr) === player) { run++; k++; }
+      const ec = col + sign * k * dc;
+      const er = r + sign * k * dr;
+      if (cell(ec, er) === 0) ends += er === 0 || cell(ec, er - 1) !== 0 ? 1 : 0.5;
+      // empty or own cells beyond, for room to make four
+      let j = k;
+      while (j < 4 && (cell(col + sign * j * dc, r + sign * j * dr) === 0 || cell(col + sign * j * dc, r + sign * j * dr) === player)) { room++; j++; }
+    }
+    room += run - 1;
+    if (room >= 4) best = Math.max(best, run * 3 + ends);
+  }
+  return best;
+}
+
 async function loadPickMove(path) {
   const ai = await import(pathToFileURL(resolve(path)).href);
   return ai.pickMove
@@ -106,6 +145,19 @@ async function loadPlayers(aiPath, baselinePath, board) {
 
   return (name) => {
     if (name === 'random') return (b, _player, random) => { const m = legal(b); return m[Math.floor(random() * m.length)]; };
+    if (name === 'builder') {
+      return (b, player, random) => {
+        const m = legal(b);
+        const win = m.find((c) => winsWith(b, c, player));
+        if (win !== undefined) return win;
+        const block = m.find((c) => winsWith(b, c, 3 - player));
+        if (block !== undefined) return block;
+        const scores = m.map((c) => lineScore(b, c, player) - Math.abs(c - 3) * 0.1);
+        const best = Math.max(...scores);
+        const top = m.filter((_, i) => scores[i] === best);
+        return top[Math.floor(random() * top.length)];
+      };
+    }
     if (name === 'greedy') {
       return (b, player, random) => {
         const m = legal(b);
@@ -272,7 +324,7 @@ async function main() {
     }
     opts.levels.forEach((l) => pairs.push([`L${l}`, `old-L${l}`]));
   } else {
-    const all = ['random', 'greedy', ...levels, ...old];
+    const all = ['random', 'greedy', 'builder', ...levels, ...old];
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) pairs.push([all[i], all[j]]);
   }
   const players = [...new Set(pairs.flat())];

@@ -52,6 +52,12 @@ The AI overhaul (December 2026, branch `feat/ai-levels`) replaced the AI on purp
 4. **Removed:** the old evaluation's scores and symmetry, the search depth each level could use, and level 0's skip rule (probability 0.4, leftmost column when every move is skipped). Replaced by the "deliberate mistakes" tests and by unit tests of the new parts (`tests/unit/levels.test.mjs`, `bitboard.test.mjs`, `solver.test.mjs`).
 5. **Unchanged:** the hints (level 5 suggests 3, 2 and 2), the opening in the centre with randomness disabled, the block and win positions, and the worker protocol. The worker now counts search time towards its ~500 ms minimum instead of waiting 500 ms and then searching; the reply-time test passes as before.
 
+The novice fix (December 2026, branch `fix/novice-open-three`) made levels 0 and 1 notice a move that would give the opponent two threats at once (centre, then along the bottom row, had beaten them in four moves 69% and 88% of the time), and made the search see a double threat a move earlier. Pins re-recorded:
+
+1. **Recorded positions, level 5:** #12 3 -> 4, #18 4 -> 3.
+2. **Deliberate mistakes:** making every mistake, level 0 now answers the column threat in column 6 instead of 1 (still missing the block). Level 1 now blocks that threat even then, so its "misses a block" pin moved to the bottom-row threat (it plays 1 instead of 3).
+3. `tests/unit/novice-plan.test.mjs` pins how often the plan still works: 20-50% against level 0, at most 15% against level 1, never from level 2 up.
+
 To measure the AI, or to play two versions against each other, use `scripts/skill-ladder.mjs` (usage in its header).
 
 ## Known quirks (pinned as-is)
