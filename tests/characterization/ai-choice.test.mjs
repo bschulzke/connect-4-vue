@@ -170,11 +170,13 @@ describe('deliberate mistakes', () => {
     assert.notEqual(pick('canWinVertically', '0', ALWAYS_HIGH), 2);
   });
 
-  it('making every mistake, level 0 misses the win and both blocks, and level 1 misses the column block', () => {
+  it('making every mistake, level 0 misses the win and both blocks, and level 1 misses the row block', () => {
+    // Re-recorded for the novice fix (branch fix/novice-open-three): column block at level 0 1 -> 6;
+    // level 1 now pinned on the row block (it plays 1, not 3) instead of the column block.
     assert.equal(pick('canWinVertically', '0', ALWAYS_HIGH), 6);
     assert.equal(pick('mustBlockBottomRow', '0', ALWAYS_HIGH), 0);
-    assert.equal(pick('mustBlockColumnWithFullLeftColumn', '0', ALWAYS_HIGH), 1);
-    assert.equal(pick('mustBlockColumnWithFullLeftColumn', '1', ALWAYS_HIGH), 5);
+    assert.equal(pick('mustBlockColumnWithFullLeftColumn', '0', ALWAYS_HIGH), 6);
+    assert.equal(pick('mustBlockBottomRow', '1', ALWAYS_HIGH), 1);
   });
 
   it('levels 2-5 never miss a win or a block', () => {

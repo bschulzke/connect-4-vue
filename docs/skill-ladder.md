@@ -1,10 +1,80 @@
 # Skill ladder
 
-`scripts/skill-ladder.mjs` measures the difficulty curve: every level plays every other, plus a random bot and a "greedy" bot (takes wins, blocks immediate losses, otherwise random; a stand-in for a novice who watches for fours but plans nothing). The header of the script explains the ratings and the mistake columns. Mistake rates aren't comparable across players on their own: stronger players reach longer, closer games, with more positions where a move can go wrong.
+`scripts/skill-ladder.mjs` measures the difficulty curve: every level plays every other, plus three reference bots: random; "greedy" (takes wins, blocks immediate losses, otherwise random; a stand-in for a novice who watches for fours but plans nothing); and "builder" (the same, but otherwise extends its longest line; a beginner with one plan, added after the bottom-row plan below beat levels 0 and 1). The header of the script explains the ratings and the mistake columns. Mistake rates aren't comparable across players on their own: stronger players reach longer, closer games, with more positions where a move can go wrong.
 
 ## Current levels
 
-After the AI overhaul (December 2026, `src/ai/levels.ts`). Recorded with:
+After the novice fix (December 2026, branch `fix/novice-open-three`): levels 0 and 1 notice a move that would give their opponent two threats at once, and keep half an eye on their opponent's lines; the search sees a double threat a move earlier. Recorded with:
+
+```
+node scripts/skill-ladder.mjs --games 60 --seed 1
+```
+
+With 60 games per pairing, a pairing score has a sampling error of roughly ±13 percentage points (95%).
+
+AI: src/ai/levels.ts · 60 games per pairing · seed 1 · grading up to 300000 nodes per position
+
+Score of the row player against the column player (a draw counts half):
+
+| | random | greedy | builder | L0 | L1 | L2 | L3 | L4 | L5 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **random** |  | 2% | 0% | 7% | 0% | 0% | 0% | 0% | 0% |
+| **greedy** | 98% |  | 13% | 52% | 22% | 1% | 0% | 0% | 0% |
+| **builder** | 100% | 87% |  | 92% | 38% | 17% | 8% | 2% | 0% |
+| **L0** | 93% | 48% | 8% |  | 20% | 9% | 0% | 0% | 0% |
+| **L1** | 100% | 78% | 62% | 80% |  | 28% | 18% | 1% | 0% |
+| **L2** | 100% | 99% | 83% | 91% | 72% |  | 14% | 10% | 2% |
+| **L3** | 100% | 100% | 92% | 100% | 82% | 86% |  | 24% | 5% |
+| **L4** | 100% | 100% | 98% | 100% | 99% | 90% | 76% |  | 18% |
+| **L5** | 100% | 100% | 100% | 100% | 100% | 98% | 95% | 82% |  |
+
+| Player | Rating | Score | Mistakes per graded move | Graded | Missed win in one | Allowed win in one |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| random | 0 | 1% | 17% | 31% | 29 | 387 |
+| L0 | 476 | 22% | 15% | 44% | 72 | 315 |
+| greedy | 488 | 23% | 9% | 48% | 0 | 126 |
+| builder | 748 | 43% | 7% | 53% | 0 | 128 |
+| L1 | 785 | 46% | 11% | 54% | 34 | 204 |
+| L2 | 949 | 59% | 6% | 58% | 0 | 0 |
+| L3 | 1155 | 74% | 4% | 60% | 0 | 0 |
+| L4 | 1347 | 85% | 3% | 60% | 0 | 0 |
+| L5 | 1595 | 97% | 0% | 61% | 0 | 0 |
+
+2160 games, 2 threads, 971 s.
+
+Each level scores 72-86% against the one below it: 80% (level 1 against 0), then 72%, 86%, 76% and 82%. Level 0 scores 48% against the greedy bot and 8% against the builder; level 1 scores 62% against the builder. Level 5 scores 95-100% against levels 0-3 and 82% against level 4.
+
+The plan that prompted the fix (centre, then along the bottom row, finishing at either end) is pinned in `tests/unit/novice-plan.test.mjs`. In 1,000 simulated games each it now wins in four moves 36% of the time against level 0 (69% before), 8.5% against level 1 (88% before) and never from level 2 up (9% against level 2 before).
+
+## Novice fix against the previous version
+
+Each level against the same level before the fix (`master` at 347bac8), 60 games each:
+
+```
+git worktree add /tmp/c4-prev 347bac8
+node scripts/skill-ladder.mjs --games 60 --seed 1 --baseline /tmp/c4-prev/src/ai/levels.ts --vs-baseline
+```
+
+AI: src/ai/levels.ts · 60 games per pairing · seed 1 · grading up to 300000 nodes per position
+
+| Level | New score against old | New wins | Draws | Old wins | New: mistakes per graded move | Old: mistakes per graded move |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 57% | 34 | 0 | 26 | 14% | 14% |
+| 1 | 72% | 43 | 0 | 17 | 14% | 14% |
+| 2 | 51% | 27 | 7 | 26 | 9% | 9% |
+| 3 | 46% | 24 | 7 | 29 | 5% | 5% |
+| 4 | 53% | 23 | 17 | 20 | 4% | 5% |
+| 5 | 51% | 13 | 35 | 12 | 2% | 2% |
+
+360 games, 2 threads, 236 s.
+
+Level 1 is clearly stronger (43 wins to 17), level 0 a little (34 to 26, within the sampling error), and levels 2-5 unchanged within the sampling error.
+
+## First version of the new levels
+
+The rebuilt levels as first merged (branch `feat/ai-levels`), before the novice fix.
+
+Recorded with:
 
 ```
 node scripts/skill-ladder.mjs --games 60 --seed 1
@@ -42,7 +112,7 @@ Score of the row player against the column player (a draw counts half):
 
 Each level scores 70-88% against the one below it: 78% (level 1 against 0), then 70%, 82%, 80% and 88%. Level 0 scores 45% against the greedy bot and 88% against the random bot. Level 5 scores 95-100% against levels 0-3 and 88% against level 4, and under 0.5% of its graded moves were mistakes (shown as 0%). Its dropped points come from positions the solver couldn’t settle within its budget, mostly in the opening, where it plays a deep search instead.
 
-## New levels against the previous ones
+## First version against the AI before the overhaul
 
 Each new level against the same level of the AI before the overhaul (`master` at 8abfd3a), 30 games each:
 

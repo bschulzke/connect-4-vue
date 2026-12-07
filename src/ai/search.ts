@@ -170,6 +170,10 @@ export class Search {
     if (++this.nodes > this.nodeLimit) throw new NodeLimitReached();
     if (p.canWinNext()) return WIN - p.moves;
     if (p.moves === WIDTH * HEIGHT) return 0;
+    // Every move lets the opponent win at once (two threats, or a threat
+    // with the only block under another): lost, whatever the depth left.
+    p.nonLosingMoves(scratch);
+    if ((scratch[0] | scratch[1]) === 0) return -(WIN - p.moves - 1);
     if (depth === 0) return evaluate(p);
 
     const key = p.key();

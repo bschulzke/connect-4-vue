@@ -66,14 +66,14 @@ npm run e2e
 ### The AI
 The difficulty slider runs from 0 to 5 (`src/ai/levels.ts`):
 
-- **0-1, novice.** No lookahead: it builds its own lines and likes the centre. It notices a win, or a threat to block, only some of the time, diagonals least often, and sometimes plays right under a cell where you would win. Level 0 notices less, and chooses more loosely, than level 1.
+- **0-1, novice.** No search: it builds its own lines, likes the centre and keeps half an eye on yours. It notices a win, a threat to block, or a move of yours that would make two threats at once (like three in a row on the bottom with both ends open) only some of the time, diagonals least often, and sometimes plays right under a cell where you would win. Level 0 notices less, and chooses more loosely, than level 1.
 - **2-4, search.** Alpha-beta search with a heuristic evaluation (`src/ai/search.ts`), 2, 4 and 6 moves ahead, choosing at random with weaker moves less likely. From level 2 up it never misses a win in one or a needed block.
 - **5, perfect once the game is under way.** From about the middle of the game the perfect solver (`src/ai/solver.ts`, after [Pascal Pons](http://blog.gamesolver.org/solving-connect-four/)) settles each position, and level 5 never gives up a win or a draw it has. Before that, when the solver would be too slow, it plays a deep search. Hints use level 5.
 
 The solver and the search are limited by node counts, so every move depends only on the board and the dice, and level 5 replies in well under half a second on a laptop.
 
 ### Measuring the AI
-`scripts/skill-ladder.mjs` plays every difficulty level against every other, plus a random bot and a "greedy" bot (takes wins, blocks immediate losses, otherwise random), with real seeded randomness, as players meet them. It reports each pairing's score, a rating per player, and each player's mistake rate, graded by the solver. With `--baseline` it plays the levels against another version of the AI. Results and how to rerun them are in [`docs/skill-ladder.md`](docs/skill-ladder.md).
+`scripts/skill-ladder.mjs` plays every difficulty level against every other, plus three reference bots: random, "greedy" (takes wins, blocks immediate losses, otherwise random) and "builder" (the same, but otherwise extends its longest line), with real seeded randomness, as players meet them. It reports each pairing's score, a rating per player, and each player's mistake rate, graded by the solver. With `--baseline` it plays the levels against another version of the AI. Results and how to rerun them are in [`docs/skill-ladder.md`](docs/skill-ladder.md).
 
 ```
 node scripts/skill-ladder.mjs --games 60 --seed 1
