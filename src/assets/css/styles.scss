@@ -920,7 +920,6 @@ input[type='range'] {
   // The measured screen height (see ConnectFour.vue), not 100vh, which on
   // iPhone Safari is taller than what is visible with the toolbars showing.
   min-height: 0;
-  height: 100dvh;
   height: var(--app-height, 100dvh);
   padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
   grid-template-columns: minmax(0, 1fr) auto;
