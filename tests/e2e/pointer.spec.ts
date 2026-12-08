@@ -180,3 +180,35 @@ test.describe('touch', () => {
     await expect(app(page).board).toHaveCSS('touch-action', 'none');
   });
 });
+
+test.describe('AI moves first', () => {
+  // Player One is the AI and Player Two a human, so the game waits for Start. Until then nobody may
+  // play: before December 2026 the board accepted a click, a key or a hover
+  // preview, which placed the AI's first piece for it.
+  test('the board waits for Start: no preview, clicks and keys do nothing, no hint', async ({ page }) => {
+    await page.goto(APP_URL);
+    const { board, columns, p1, p2, hint, restart } = app(page);
+    await setPlayerType(page, 'Player One', 'AI');
+    await setPlayerType(page, 'Player Two', 'Human');
+    await expect(restart).toHaveText('Start');
+    await expect(board).toHaveAttribute('aria-disabled', 'true');
+    await expect(hint).toBeDisabled();
+
+    await columns.nth(2).hover();
+    await page.waitForTimeout(300);
+    await expectNoPreview(page);
+    await columns.nth(2).click();
+    await board.focus();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(700);
+    await expect(p1).toHaveCount(0);
+    await expect(p2).toHaveCount(0);
+
+    // Start: the AI opens, and then the human can play.
+    await restart.click();
+    await expect(p1).toHaveCount(1, { timeout: AI_TIMEOUT });
+    await expect(board).not.toHaveAttribute('aria-disabled', 'true');
+    await columns.nth(2).click();
+    await expect(p2).toHaveCount(1);
+  });
+});

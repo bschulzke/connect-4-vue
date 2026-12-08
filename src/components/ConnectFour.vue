@@ -242,8 +242,10 @@ const aiStarts = computed(() => playerOneOption.value !== 'Human');
 const buttonDisabled = computed(() => !gameStarted.value && !aiStarts.value);
 const buttonText = computed(() => (aiStarts.value && !gameStarted.value ? 'Start' : 'Restart'));
 const humanTurn = computed(() => {
+  // Before the first move it's Player One's turn: a human's, or the AI's,
+  // which waits for Start.
   if (!gameStarted.value) {
-    return true;
+    return playerOneOption.value === 'Human';
   }
   return redPlayer.value ? playerOneOption.value === 'Human' : playerTwoOption.value === 'Human';
 });
