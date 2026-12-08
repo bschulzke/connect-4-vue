@@ -28,14 +28,20 @@
     </template>
 
     <div class="app-status">
-      <p v-if="!gameOver" :class="['turn-text', `turn-${player}`, { thinking }]">{{ turnText }}</p>
-      <div class="victory-text">{{ victoryText }}</div>
-      <p class="status-detail">{{ statusDetail }}<span class="keyboard-tip"> · ← → to choose, Enter to drop</span></p>
+      <template v-if="activeReview && currentStep">
+        <p class="review-title">Review <span class="review-count">· {{ reviewStep + 1 }} of {{ reviewSteps.length }}</span></p>
+        <p class="review-text">{{ currentStep.text }}</p>
+      </template>
+      <template v-else>
+        <p v-if="!gameOver" :class="['turn-text', `turn-${player}`, { thinking }]">{{ turnText }}</p>
+        <div class="victory-text">{{ victoryText }}</div>
+        <p class="status-detail">{{ statusDetail }}<span class="keyboard-tip"> · ← → to choose, Enter to drop</span></p>
+      </template>
     </div>
 
     <div class="app-board">
       <div class="column-markers column-markers-top" aria-hidden="true">
-        <div v-for="(_col, colIndex) in game" :key="colIndex" class="column-marker">
+        <div v-for="(_col, colIndex) in shownBoard" :key="colIndex" class="column-marker">
           <span v-if="previewCol === colIndex" :class="['selected-marker', `piece-${player || 1}`]"></span>
         </div>
       </div>
@@ -59,39 +65,52 @@
         @pointercancel="onPointerCancel"
         @pointerleave="onPointerLeave">
         <div
-          v-for="(col, colIndex) in game" :key="colIndex"
+          v-for="(col, colIndex) in shownBoard" :key="colIndex"
           :id="`board-col-${colIndex}`"
           role="option"
           :aria-selected="selectedCol === colIndex"
-          :aria-disabled="!isValidMove(game, colIndex)"
+          :aria-disabled="!isValidMove(shownBoard, colIndex)"
           :aria-label="columnLabel(colIndex)"
           :class="['column', {
             playable: acceptsInput && isValidMove(game, colIndex),
             hint: hint === colIndex,
             selected: previewCol === colIndex,
+            'review-better': currentStep?.better.includes(colIndex),
+            'review-played': currentStep?.played === colIndex,
           }]">
           <div v-for="(_cell, rowIndex) in col" :key="rowIndex"
             :class="['circle', {
-              p1: game[colIndex][rowIndex] === 1,
-              p2: game[colIndex][rowIndex] === 2,
-              faded: gameOver,
-              'last-move': mostRecent[0] === colIndex && mostRecent[1] === rowIndex,
+              p1: shownBoard[colIndex][rowIndex] === 1,
+              p2: shownBoard[colIndex][rowIndex] === 2,
+              faded: gameOver && !activeReview,
+              'last-move': shownLast[0] === colIndex && shownLast[1] === rowIndex,
             }]"/>
         </div>
       </div>
       <div class="column-markers column-markers-bottom" aria-hidden="true">
-        <div v-for="(_col, colIndex) in game" :key="colIndex" class="column-marker">
+        <div v-for="(_col, colIndex) in shownBoard" :key="colIndex" class="column-marker">
           <span class="column-number">{{ colIndex + 1 }}</span>
           <span v-if="hint === colIndex" class="hint-marker"><font-awesome-icon icon="fa-solid fa-lightbulb"/> Hint</span>
+          <span v-else-if="currentStep?.better.includes(colIndex)" class="hint-marker review-marker review-marker-better">Better</span>
+          <span v-else-if="currentStep?.played === colIndex" class="hint-marker review-marker review-marker-played">Played</span>
         </div>
       </div>
     </div>
 
-    <div class="app-actions">
-      <button type="button" :disabled="buttonDisabled" class="button restart-button" @click="startOrRestart">{{ buttonText }}</button>
-      <button type="button" class="button hint-button" aria-label="Hint" :disabled="!hintAvailable" @click="getHint">
-        <font-awesome-icon icon="fa-solid fa-lightbulb"/><span aria-hidden="true">Hint</span>
-      </button>
+    <div :class="['app-actions', { reviewing: activeReview }]">
+      <template v-if="activeReview">
+        <button ref="reviewBackEl" type="button" class="button review-back" :disabled="reviewStep === 0" @click="reviewStep--">Back</button>
+        <button ref="reviewNextEl" type="button" class="button review-next" :disabled="reviewStep >= reviewSteps.length - 1" @click="reviewStep++">Next</button>
+        <button ref="reviewDoneEl" type="button" class="button review-done" @click="exitReview">Done</button>
+      </template>
+      <template v-else>
+        <button type="button" :disabled="buttonDisabled" class="button restart-button" @click="startOrRestart">{{ buttonText }}</button>
+        <!-- After a game the hint has nothing to do, so a review takes its place when there is one. -->
+        <button v-if="gameOver && review" ref="reviewButtonEl" type="button" class="button review-button" @click="enterReview">Review</button>
+        <button v-else type="button" class="button hint-button" aria-label="Hint" :disabled="!hintAvailable" @click="getHint">
+          <font-awesome-icon icon="fa-solid fa-lightbulb"/><span aria-hidden="true">Hint</span>
+        </button>
+      </template>
     </div>
 
     <a v-if="!compact" class="app-source github-link" href="https://github.com/bschulzke/connect-4-vue" target="_blank" rel="noopener noreferrer"
@@ -154,12 +173,15 @@ import { gameStatus } from '../game/status.ts';
 import { playerName } from '../game/players.ts';
 import type { Level } from '../ai/levels.ts';
 import type { AgentReply, AgentRequest } from '../ai/chooseMove.ts';
+import type { GameReview } from '../ai/review.ts';
+import type { ReviewRequest } from '../ai/review.worker.ts';
 // The worker is bundled into this script and started from a blob: URL, not
 // fetched from its own file. In an iframe sandboxed without
 // allow-same-origin the page's origin is opaque, and browsers refuse
 // new Worker(url) for a file from the server ("cannot be accessed from
 // origin 'null'"), but allow a blob the page made itself.
 import AgentWorker from '../ai/agent.worker.ts?worker&inline';
+import ReviewWorker from '../ai/review.worker.ts?worker&inline';
 
 function createWorker(): Worker {
   return new AgentWorker();
@@ -169,6 +191,8 @@ let worker = createWorker();
 onBeforeUnmount(() => worker.terminate());
 
 const game = ref<Board>(emptyBoard());
+/** The columns played this game, Player One first (for the review). */
+const moves = ref<number[]>([]);
 const redPlayer = ref(true);
 const mostRecent = ref<[number, number]>([-1, -1]);
 const playerOneOption = ref<PlayerOption>('Human');
@@ -181,6 +205,11 @@ const playerTwoLevel = ref<Level>(1);
 /** Whose colour picker is open, if any. */
 const colorPicker = ref<0 | 1 | 2>(0);
 const hint = ref<AgentReply | null>(null);
+/** The finished game's review, once ready, if it found a move to show. */
+const review = ref<GameReview | null>(null);
+/** The review being shown on the board, and which of its steps. */
+const activeReview = ref<GameReview | null>(null);
+const reviewStep = ref(0);
 
 // --- theme ---------------------------------------------------------------------
 
@@ -250,7 +279,7 @@ const humanTurn = computed(() => {
   return redPlayer.value ? playerOneOption.value === 'Human' : playerTwoOption.value === 'Human';
 });
 const boardUnlocked = computed(() => !isLoading.value && humanTurn.value);
-const optionsDisabled = computed(() => gameStarted.value && !gameOver.value);
+const optionsDisabled = computed(() => (gameStarted.value && !gameOver.value) || activeReview.value !== null);
 /** Whether a click or key press on the board would be acted on (playerMove's check, plus game over). */
 const acceptsInput = computed(() => boardUnlocked.value && !gameOver.value);
 /** getHint's check, so the button is disabled exactly when a press would be ignored. */
@@ -280,6 +309,7 @@ function makeMove(colIndex: AgentReply) {
   if (colIndex !== undefined && !gameOver.value && isValidMove(game.value, colIndex)) {
     announce(`${playerName(player.value)}, column ${colIndex + 1}`);
     placeTile(colIndex);
+    moves.value.push(colIndex);
     if (gameOver.value) {
       announce(victoryText.value);
     }
@@ -330,10 +360,12 @@ function getHint() {
 }
 
 function resetGame() {
+  stopReview();
   redPlayer.value = true;
   mostRecent.value = [-1, -1];
   restartWorker();
   game.value = emptyBoard();
+  moves.value = [];
 }
 
 function startOrRestart() {
@@ -385,6 +417,176 @@ function announce(message: string) {
   }
   pending.push(message);
 }
+
+// --- game review -----------------------------------------------------------------
+//
+// When a game ends with a human on the losing side, or drawn, their moves are
+// reviewed in a separate worker (src/ai/review.ts). If the review finds the
+// move that decided the game, a Review button takes the hint's place. It's
+// only an offer: Restart works as before, and nothing waits for the review.
+
+let reviewWorker: Worker | null = null;
+
+function isHuman(p: Cell): boolean {
+  return (p === 1 ? playerOneOption.value : playerTwoOption.value) === 'Human';
+}
+
+function stopReview() {
+  reviewWorker?.terminate();
+  reviewWorker = null;
+  review.value = null;
+  activeReview.value = null;
+  reviewStep.value = 0;
+}
+
+watch(gameOver, (over) => {
+  if (!over) return;
+  stopReview();
+  const s = status.value;
+  // The human to review: the loser, or in a draw the first human.
+  const candidates = ([1, 2] as Cell[]).filter((p) => isHuman(p) && !(p === 1 ? s.p1Wins : s.p2Wins));
+  const player = candidates[0];
+  if (!player) return;
+  const worker = new ReviewWorker();
+  reviewWorker = worker;
+  worker.onmessage = (e: MessageEvent<GameReview>) => {
+    worker.terminate();
+    if (reviewWorker !== worker) return;
+    reviewWorker = null;
+    if (e.data.pivot) {
+      review.value = e.data;
+      announce('A review of your game is ready');
+    }
+  };
+  worker.postMessage({ moves: [...moves.value], player } satisfies ReviewRequest);
+});
+
+interface ReviewStep {
+  board: Board;
+  /** The last piece placed, [column, row], or [-1, -1]. */
+  last: [number, number];
+  text: string;
+  /** Columns to mark as better, and the column played (step 0 only). */
+  better: number[];
+  played: number | null;
+}
+
+function listColumns(cols: number[]): string {
+  const names = cols.map((c) => String(c + 1));
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0] ?? '';
+}
+
+/** The board after `columns`, Player One first, and the last piece placed. */
+function replay(columns: number[]): { board: Board; last: [number, number] } {
+  const board = emptyBoard();
+  let last: [number, number] = [-1, -1];
+  columns.forEach((col, i) => {
+    const row = getRowForMove(board, col);
+    if (row === undefined) return;
+    board[col][row] = i % 2 === 0 ? 1 : 2;
+    last = [col, row];
+  });
+  return { board, last };
+}
+
+const reviewSteps = computed<ReviewStep[]>(() => {
+  const r = activeReview.value;
+  const pivot = r?.pivot;
+  if (!r || !pivot) return [];
+  const me = r.player;
+  const them: Cell = me === 1 ? 2 : 1;
+  const onlyHuman = !isHuman(them);
+  const myName = onlyHuman ? 'You' : playerName(me);
+  const theirName = playerName(them);
+  const before = moves.value.slice(0, pivot.ply);
+  const steps: ReviewStep[] = [];
+
+  let better: string;
+  if (pivot.check === 'solver') {
+    const kept = pivot.before === 1 ? 'the win' : 'the draw';
+    better = pivot.better.length
+      ? `Column ${listColumns(pivot.better)} would have kept ${kept}${r.betterComplete ? '' : ', among others'}.`
+      : `Another column would have kept ${kept}.`;
+  } else {
+    better = `Column ${listColumns(pivot.better)} would have avoided losing quickly.`;
+  }
+  steps.push({
+    ...replay(before),
+    text: `Move ${pivot.ply + 1}: ${myName} played column ${pivot.column + 1}. ${better}`,
+    better: pivot.better,
+    played: pivot.column,
+  });
+
+  let after: string;
+  if (pivot.check === 'short-range') {
+    const n = pivot.lossIn ?? 0;
+    after = `After column ${pivot.column + 1}, ${theirName} wins in ${n} ${n === 1 ? 'move' : 'moves'}, whatever ${myName === 'You' ? 'you play' : `${myName} plays`}.`;
+  } else if (pivot.after === -1) {
+    after = `After column ${pivot.column + 1}, ${theirName} can force a win.`;
+  } else {
+    after = `After column ${pivot.column + 1}, the best ${myName === 'You' ? 'you' : myName} can get is a draw.`;
+  }
+  const played = [...before, pivot.column];
+  steps.push({ ...replay(played), text: after, better: [], played: null });
+
+  r.line.forEach((col, i) => {
+    const mover = i % 2 === 0 ? them : me;
+    const name = mover === me ? myName : theirName;
+    const isLast = i === r.line.length - 1;
+    played.push(col);
+    let text = `${name}: column ${col + 1}.`;
+    if (isLast && r.lineEndsInWin) text = `${name} ${name === 'You' ? 'win' : 'wins'} with column ${col + 1}.`;
+    else if (isLast) text += ' And so on.';
+    steps.push({ ...replay(played), text, better: [], played: null });
+  });
+  return steps;
+});
+
+const currentStep = computed<ReviewStep | null>(() => reviewSteps.value[reviewStep.value] ?? null);
+/** What the board shows: the game, or the review's current step. */
+const shownBoard = computed<Board>(() => currentStep.value?.board ?? game.value);
+const shownLast = computed<[number, number]>(() => currentStep.value?.last ?? mostRecent.value);
+
+const reviewButtonEl = useTemplateRef<HTMLButtonElement>('reviewButtonEl');
+const reviewNextEl = useTemplateRef<HTMLButtonElement>('reviewNextEl');
+const reviewBackEl = useTemplateRef<HTMLButtonElement>('reviewBackEl');
+const reviewDoneEl = useTemplateRef<HTMLButtonElement>('reviewDoneEl');
+
+function enterReview() {
+  if (!review.value) return;
+  activeReview.value = review.value;
+  reviewStep.value = 0;
+  void nextTick(() => reviewNextEl.value?.focus());
+}
+
+function exitReview() {
+  activeReview.value = null;
+  reviewStep.value = 0;
+  announce('Review closed');
+  void nextTick(() => reviewButtonEl.value?.focus());
+}
+
+watch([activeReview, reviewStep], () => {
+  if (currentStep.value) announce(currentStep.value.text);
+  // A disabled button can't keep focus: move it to the one that still works.
+  void nextTick(() => {
+    const focused = document.activeElement;
+    if (focused === reviewNextEl.value && reviewNextEl.value?.disabled) reviewDoneEl.value?.focus();
+    if (focused === reviewBackEl.value && reviewBackEl.value?.disabled) reviewNextEl.value?.focus();
+  });
+});
+
+function onReviewKeydown(event: KeyboardEvent) {
+  if (activeReview.value && event.key === 'Escape') {
+    event.preventDefault();
+    exitReview();
+  }
+}
+onMounted(() => window.addEventListener('keydown', onReviewKeydown));
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onReviewKeydown);
+  reviewWorker?.terminate();
+});
 
 // --- keyboard play --------------------------------------------------------------
 
@@ -651,7 +853,7 @@ const chips = computed(() => ([1, 2] as const).map((n) => {
 
 /** What a screen reader says for a column: its pieces from the bottom up, then any marks. */
 function columnLabel(colIndex: number): string {
-  const cells = game.value[colIndex].slice().reverse();
+  const cells = shownBoard.value[colIndex].slice().reverse();
   const pieces = cells.filter((cell) => cell !== 0).map((cell) => playerName(cell));
   const empty = cells.length - pieces.length;
   const parts = [`Column ${colIndex + 1}`];
@@ -661,11 +863,16 @@ function columnLabel(colIndex: number): string {
   } else if (!empty) {
     parts.push('full');
   }
-  if (mostRecent.value[0] === colIndex) {
+  if (shownLast.value[0] === colIndex) {
     parts.push('last move');
   }
   if (hint.value === colIndex) {
     parts.push('hint');
+  }
+  if (currentStep.value?.better.includes(colIndex)) {
+    parts.push('better move');
+  } else if (currentStep.value?.played === colIndex) {
+    parts.push('move played');
   }
   return parts.join(', ');
 }
