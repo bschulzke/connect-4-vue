@@ -1,5 +1,5 @@
 <template>
-  <div ref="appEl" :class="['app', `theme-${theme}`, { compact }]" :data-theme="theme" :style="{ '--p1': playerOneColor, '--p2': playerTwoColor }">
+  <div ref="appEl" :class="['app', `theme-${theme}`, { compact, reviewing: activeReview }]" :data-theme="theme" :style="{ '--p1': playerOneColor, '--p2': playerTwoColor }">
     <h1 class="app-title"><span class="title-mark" aria-hidden="true"><span class="piece-1"></span><span class="piece-2"></span></span>Connect Four</h1>
 
     <template v-if="!compact">
@@ -91,8 +91,10 @@
         <div v-for="(_col, colIndex) in shownBoard" :key="colIndex" class="column-marker">
           <span class="column-number">{{ colIndex + 1 }}</span>
           <span v-if="hint === colIndex" class="hint-marker"><font-awesome-icon icon="fa-solid fa-lightbulb"/> Hint</span>
-          <span v-else-if="currentStep?.better.includes(colIndex)" class="hint-marker review-marker review-marker-better">Better</span>
-          <span v-else-if="currentStep?.played === colIndex" class="hint-marker review-marker review-marker-played">Played</span>
+          <!-- A tick for a better column, a cross for the one played: words don't fit
+               under neighbouring columns, and the review text names the columns. -->
+          <span v-else-if="currentStep?.better.includes(colIndex)" class="hint-marker review-marker review-marker-better"><font-awesome-icon icon="fa-solid fa-check"/></span>
+          <span v-else-if="currentStep?.played === colIndex" class="hint-marker review-marker review-marker-played"><font-awesome-icon icon="fa-solid fa-x"/></span>
         </div>
       </div>
     </div>
