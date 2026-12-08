@@ -593,6 +593,12 @@ input[type='range'] {
 .theme-arcade .victory-text { letter-spacing: 0.1em; text-transform: uppercase; color: var(--focus); }
 
 .status-detail { font-size: 13px; color: var(--muted); }
+
+// Game review: the title, step count and what the step shows.
+.review-title, .review-text { margin: 0; }
+.review-title { font-family: var(--font-display); font-weight: 700; font-size: 16px; }
+.review-count { font-weight: 600; color: var(--muted); }
+.review-text { font-size: 15px; line-height: 1.35; max-width: 34em; }
 .keyboard-tip { display: none; }
 @media (min-width: 900px) and (hover: hover) {
   .keyboard-tip { display: inline; }
@@ -643,6 +649,9 @@ input[type='range'] {
 .column.hint { outline: 2px dashed var(--hint-line); outline-offset: -1px; }
 /* Where a piece would land: under the mouse or finger, or the keyboard's column. */
 .column.selected { box-shadow: 0 0 0 3px var(--selected-line); }
+/* Game review: the better columns (solid) and the one played (dashed); the labels under the board say which. */
+.column.review-better { outline: 3px solid var(--hint-line); outline-offset: -1px; }
+.column.review-played { outline: 3px dashed var(--selected-line); outline-offset: -1px; }
 
 .circle {
   box-sizing: border-box;
@@ -785,6 +794,8 @@ input[type='range'] {
 .theme-classic .hint-marker { padding: 3px 9px; border-radius: 999px; background: #FFF4C2; color: #5C4300; border: 2px dashed #B98A00; }
 .theme-minimal .hint-marker { font-weight: 600; color: var(--ink); }
 .theme-arcade .hint-marker { font-family: var(--font-display); font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--focus); }
+.theme-classic .review-marker-played { background: #FFFFFF; color: #14213D; border-color: #14213D; }
+.theme-minimal .review-marker-played, .theme-arcade .review-marker-played { color: var(--muted); }
 
 // ---------------------------------------------------------------------------
 // Actions
@@ -1098,3 +1109,8 @@ html.compact-fits, html.compact-fits body {
 @media (prefers-reduced-motion: reduce) {
   .turn-text.thinking::after { animation: none; }
 }
+
+// Review mode: Back, Next and Done side by side, in every theme and layout
+// (last in the file, so it beats the compact and Minimalist action grids).
+.app .app-actions.reviewing { display: grid; grid-template-columns: repeat(3, 1fr); }
+.app .app-actions.reviewing .button { padding: 0 12px; }
