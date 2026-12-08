@@ -57,8 +57,12 @@ test('after a loss, a review shows the deciding move, the way out and the forced
   await expect(page.locator('#board-col-3')).toHaveClass(/review-played/);
   await expect(page.locator('#board-col-4')).toHaveClass(/review-better/);
   await expect(page.locator('#board-col-1')).toHaveClass(/review-better/);
+  // A tick under each better column and a cross under the one played, below the column numbers.
   await expect(page.locator('.review-marker-better')).toHaveCount(2);
-  await expect(page.locator('.review-marker-played')).toHaveText('Played');
+  await expect(page.locator('.review-marker-played')).toHaveCount(1);
+  await expect(page.locator('.column-markers-bottom .column-marker').nth(3).locator('.review-marker-played')).toBeVisible();
+  await expect(page.locator('.column-number').nth(4)).toBeVisible();
+  await expect(page.locator('.column-number').nth(4)).toHaveText('5');
   await expect(page.locator('#board-col-4')).toHaveAttribute('aria-label', /better move/);
   // Nobody can play on the review board, and the players can't be changed.
   await expect(board).toHaveAttribute('aria-disabled', 'true');
@@ -126,6 +130,8 @@ for (const theme of ['classic', 'minimal', 'arcade'] as const) {
     await playTrick(page);
     await review(page).button.click({ timeout: AI_TIMEOUT });
     await expect(review(page).title).toBeVisible();
+    // Every theme numbers the columns during a review.
+    for (let c = 0; c < 7; c++) await expect(page.locator('.column-number').nth(c)).toBeVisible();
     const results = await new AxeBuilder({ page }).analyze();
     const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`)).toEqual([]);

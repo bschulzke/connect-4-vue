@@ -1114,3 +1114,13 @@ html.compact-fits, html.compact-fits body {
 // (last in the file, so it beats the compact and Minimalist action grids).
 .app .app-actions.reviewing { display: grid; grid-template-columns: repeat(3, 1fr); }
 .app .app-actions.reviewing .button { padding: 0 12px; }
+
+// Review mode numbers the columns in every theme (Minimalist always does), so
+// "column 5" in the review text is easy to find. The number sits above the
+// tick or cross, so the row under the board is taller.
+.app.reviewing:not(.theme-minimal) {
+  --markers-h: 66px;
+  .column-markers-bottom { height: 44px; margin-top: 10px; }
+  .column-number { display: block; font-family: var(--font-display); font-weight: 700; font-size: 14px; line-height: 1; color: var(--muted); }
+}
+.theme-classic .review-marker { padding: 3px 7px; }
